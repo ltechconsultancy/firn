@@ -1,0 +1,195 @@
+{
+  "$schema": "https://liftradar.eu/schema/resort.schema.json",
+  "id": "mayrhofen",
+  "country": "at",
+  "name": "Mayrhofen",
+  "aliases": [
+    "Mountopolis",
+    "Mayrhofner Bergbahnen",
+    "Penken",
+    "Ahorn",
+    "Zillertal"
+  ],
+  "region": "Tirol",
+  "location": {
+    "lat": 47.1635,
+    "lon": 11.8603
+  },
+  "website": "https://www.mayrhofen.at",
+  "ski_region": "zillertal",
+  "status": "open",
+  "fetched_at": "2026-12-25T09:42:35.751358+01:00",
+  "status_from": null,
+  "snow": {
+    "mountain_cm": 80,
+    "valley_cm": 20,
+    "fresh_cm": null,
+    "last_snowfall": "2026-12-24",
+    "condition": null,
+    "condition_type": null,
+    "stations": []
+  },
+  "lifts": {
+    "open": 47,
+    "total": 54
+  },
+  "slopes": {
+    "open": 40,
+    "total": 53,
+    "open_km": 98.0,
+    "total_km": 142,
+    "open_km_estimated": true
+  },
+  "lifts_by_type": {
+    "carpet": {
+      "open": 14,
+      "total": 16
+    },
+    "chairlift": {
+      "open": 15,
+      "total": 16
+    },
+    "drag_lift": {
+      "open": 13,
+      "total": 15
+    },
+    "gondola": {
+      "open": 5,
+      "total": 7
+    }
+  },
+  "slopes_by_difficulty": {
+    "ski_route": {
+      "open": 1,
+      "total": 3,
+      "open_km": null,
+      "total_km": null,
+      "open_km_estimated": false
+    },
+    "easy": {
+      "open": 18,
+      "total": 20,
+      "open_km": null,
+      "total_km": null,
+      "open_km_estimated": false
+    },
+    "intermediate": {
+      "open": 15,
+      "total": 23,
+      "open_km": null,
+      "total_km": null,
+      "open_km_estimated": false
+    },
+    "difficult": {
+      "open": 6,
+      "total": 7,
+      "open_km": null,
+      "total_km": null,
+      "open_km_estimated": false
+    }
+  },
+  "lifts_updated_at": "2026-12-25T09:27:25+01:00",
+  "details": "json/at/mayrhofen.details.json",
+  "lift_history": "history/at/mayrhofen.lifts.json",
+  "season": null,
+  "hours": {
+    "sessions": [
+      {
+        "kind": "day",
+        "days": null,
+        "starts": null,
+        "ends": null,
+        "varies": false,
+        "report_day": false,
+        "from": "07:30",
+        "to": "17:00"
+      }
+    ],
+    "special_days": [],
+    "checked": "2026-12-23"
+  },
+  "sled_runs": [
+    {
+      "name": "PistenBock",
+      "status": "closed",
+      "length_m": 800,
+      "map_length_m": null,
+      "lit": null,
+      "sessions": null,
+      "checked": null
+    },
+    {
+      "name": "Höllensteinhütte",
+      "status": "unknown",
+      "length_m": null,
+      "map_length_m": 2130,
+      "lit": null,
+      "sessions": null,
+      "checked": null
+    },
+    {
+      "name": "Bichlalm-Hintertux",
+      "status": "unknown",
+      "length_m": null,
+      "map_length_m": null,
+      "lit": null,
+      "sessions": null,
+      "checked": null
+    }
+  ],
+  "night_skiing": null,
+  "avalanche": {
+    "region_id": "AT-07-23-01",
+    "region": "Zillertal Alps Northeast",
+    "danger_level": 4,
+    "danger": "high",
+    "ratings": [
+      {
+        "level": "considerable",
+        "lower_bound": null,
+        "upper_bound": 1800,
+        "period": "all_day"
+      },
+      {
+        "level": "high",
+        "lower_bound": 1800,
+        "upper_bound": null,
+        "period": "all_day"
+      }
+    ],
+    "problems": [
+      "new_snow",
+      "persistent_weak_layers",
+      "wet_snow"
+    ],
+    "published_at": "2026-12-25T07:14:32+01:00",
+    "valid_from": "2026-12-24T17:00:00+01:00",
+    "valid_until": "2026-12-25T17:00:00+01:00"
+  },
+  "source_details": {
+    "conditions": [
+      {
+        "url": "https://www.snowcard.tirol.at/",
+        "attribution_required": null
+      },
+      {
+        "url": "https://www.intermaps.com/",
+        "attribution_required": true
+      },
+      {
+        "url": "https://avalanche.report/",
+        "attribution_required": null
+      }
+    ],
+    "resort_info": [
+      {
+        "url": "https://www.mayrhofen.at/",
+        "attribution_required": null
+      },
+      {
+        "url": "https://www.openstreetmap.org/copyright",
+        "attribution_required": null
+      }
+    ]
+  }
+}

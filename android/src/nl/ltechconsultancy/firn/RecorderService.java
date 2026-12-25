@@ -1,0 +1,881 @@
+package nl.ltechconsultancy.firn;
+
+import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.ServiceInfo;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener2;
+import android.hardware.SensorManager;
+import android.hardware.TriggerEvent;
+import android.hardware.TriggerEventListener;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.location.LocationRequest;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.IBinder;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.util.Log;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * De opname: 1 meting per seconde van de gps-chip, barometer als die er is, direct naar het spoorbestand.
+ * Stopt alleen via Rec.stop().
+ *
+ * Gewoon: elke seconde een levering, wakelock zolang de opname loopt.
+ * Gebundeld (alleen als BatchGate zag dat het op dit toestel goed gaat, en de app niet in beeld is): de chip
+ * spaart 7 s op en de processor mag slapen. Android houdt hem wakker tijdens een levering; een wekker slaat
+ * alarm als er te lang niets komt. Alles hieronder draait op de thread 'opname', tenzij anders vermeld.
+ */
+public class RecorderService extends Service implements LocationListener, SensorEventListener2 {
+    private static final long HOLD_SWITCH_MS = 1500, HOLD_BARO_MS = 300;
+    /** Zo staat de gps nu: uit, even kijken (metingen in 'peek', nog niet in het spoor) of opnemen. */
+    private static final int UIT = 0, KIJK = 1, NEEM_OP = 2;
+
+    static volatile RecorderService instance;
+
+    private HandlerThread thread;
+    private Handler h;
+    private PowerManager.WakeLock wake;
+    private volatile TrackWriter writer;
+    private volatile String id;
+
+    private volatile Location last;
+    private volatile long lastFixAt;           // elapsedRealtime
+    private long lastBattLog, lastNotify;
+    private String notified = "";
+    private volatile boolean screenOn;
+
+    /** Alles op de thread 'opname' en het opruimen: zo blijft er na stoppen nooit een wakelock of gps-aanvraag hangen. */
+    private final Object lock = new Object();
+    private volatile BatchGate gate;
+    private final List<Location> pending = new ArrayList<>();
+    private boolean holding;                   // metingen even vasthouden tot alles binnen is
+    private long guardAt;
+    private volatile long requestedAt;
+    private final Runnable release = () -> {
+        synchronized (lock) {
+            release();
+        }
+    };
+    private final Runnable lateSync = () -> {
+        synchronized (lock) {
+            lateSync();
+        }
+    };
+    private final AlarmManager.OnAlarmListener silent = this::silent;
+
+    private final Baro pressure = new Baro();
+    private Sensor baro;
+    private boolean baroBatch;                 // zo staat de barometer nu ingesteld
+    private volatile boolean baroClockOk = true;
+
+    private Auto auto;
+    private int gps = UIT;
+    /** Grove plek: alleen meekijken met wat andere apps vragen (gratis), of zelf vragen. */
+    private static final int MEE = 1, VRAAG = 2;
+    private int roughly = UIT;
+    private final List<Location> peek = new ArrayList<>();
+    private final List<Float> peekBaro = new ArrayList<>();
+    private PowerManager.WakeLock nudge;       // even wakker blijven tussen een seintje en onze thread
+    private Sensor still, moving;              // seintje bij echt verplaatsen, en (als hij er is) bij elke beweging
+    private boolean stillOn, movingOn;
+    private long autoAt;
+    private volatile boolean limited;          // door Android zelf herstart: dan mag de service misschien niet bij de locatie
+    private final AlarmManager.OnAlarmListener autoAlarm = () -> {
+        synchronized (lock) {
+            autoAt = 0;
+            step(() -> auto.tick(SystemClock.elapsedRealtime(), Rec.now()));
+        }
+    };
+    private final Runnable autoTimer = autoAlarm::onAlarm;
+    private final TriggerEventListener onMove = new TriggerEventListener() {
+        @Override public void onTrigger(TriggerEvent e) { moved(e.sensor); }
+    };
+    /** Grove plek van het netwerk, of een meting die een andere app vroeg. */
+    private final LocationListener rough = new LocationListener() {
+        @Override public void onLocationChanged(Location l) {
+            synchronized (lock) {
+                if (thread == null || auto.state != Auto.WACHT) return;
+                step(() -> auto.coarseFix(l.getLatitude(), l.getLongitude(), l.hasAccuracy() ? l.getAccuracy() : 2000,
+                        SystemClock.elapsedRealtime(), Rec.now()));
+            }
+        }
+        @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
+        @Override public void onProviderEnabled(String provider) {}
+        @Override public void onProviderDisabled(String provider) {}
+    };
+
+    private long screenOnMs, screenOnSince = -1;
+    private BroadcastReceiver screen;
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        boolean restarted = intent == null; // Android herstart ons na het stoppen van het proces
+        String active = Rec.activeId(this);
+        boolean on = Rec.auto(this);
+        try {
+            startForeground(Rec.NID_REC, notice(Rec.gpsOn(this)), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+        } catch (RuntimeException e) {
+            // vanuit de achtergrond mag een locatieservice niet starten
+            Log.w(Rec.TAG, "startForeground", e);
+            if (active != null || on) Rec.showBroken(this);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (active != null && restarted && writer == null && Rec.stale(this, active)) {
+            Rec.abandon(this);
+            active = null;
+        }
+        if (active == null && !on) {
+            shutdown();
+            return START_NOT_STICKY;
+        }
+        instance = this;
+        boolean redo = limited || !receivedWithin(10_000);
+        limited = restarted;
+        try {
+            listen(active, redo);
+        } catch (IOException | RuntimeException e) {
+            Log.w(Rec.TAG, "opname", e);
+            Rec.showBroken(this);
+            shutdown();
+            return START_NOT_STICKY;
+        }
+        Rec.watchdog(this, true);
+        if (restarted && active == null) {
+            Rec.showBroken(this); // in de wachtstand is niet te zien of de locatie het nog doet
+        } else if (restarted) {
+            // soms draait de service wel maar levert Android vanuit de achtergrond geen locatie
+            final long since = SystemClock.elapsedRealtime();
+            h.postDelayed(() -> {
+                if (lastFixAt < since) Rec.showBroken(this);
+                else limited = false;
+            }, 60_000);
+        }
+        Rec.changed();
+        return START_STICKY;
+    }
+
+    private void open(String active) throws IOException {
+        if (writer != null && active.equals(id)) return;
+        if (writer != null) writer.close();
+        boolean first = id == null;
+        id = active;
+        writer = new TrackWriter(Rec.store(this), active);
+        synchronized (this) {
+            screenOnMs = Rec.lastScreenOn(this, active) * 1000;
+            if (screenOnSince >= 0) screenOnSince = SystemClock.elapsedRealtime();
+        }
+        last = null;
+        lastFixAt = 0;
+        notified = "";
+        // regel bij (her)start, behalve als Rec.start er net een schreef
+        if (first && writer.points() > 0) Rec.logBattery(this, active, screenOnMs / 1000);
+        lastBattLog = SystemClock.elapsedRealtime();
+    }
+
+    private void listen(String active, boolean redo) throws IOException {
+        if (thread == null) {
+            thread = new HandlerThread("opname");
+            thread.start();
+            h = new Handler(thread.getLooper());
+
+            PowerManager pm = getSystemService(PowerManager.class);
+            wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "firn:opname");
+            wake.setReferenceCounted(false);
+            nudge = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "firn:seintje");
+            nudge.setReferenceCounted(false);
+
+            SensorManager sm = getSystemService(SensorManager.class);
+            baro = sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_PRESSURE);
+            still = sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION);
+            moving = sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_MOTION_DETECT);
+            newGate();
+            screen = new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent i) {
+                    screen(Intent.ACTION_SCREEN_ON.equals(i.getAction()));
+                }
+            };
+            IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON);
+            f.addAction(Intent.ACTION_SCREEN_OFF);
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(screen, f, Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(screen, f);
+            screen(pm.isInteractive());
+            auto = new Auto(Rec.terrain(this), still != null);
+        }
+        synchronized (lock) {
+            boolean more = active != null && !active.equals(id); // nieuw, of weer opgepakt
+            if (active != null) open(active);
+            // opnieuw aangeroepen (app geopend, metingen bleven uit): gps opnieuw vragen
+            if (redo) {
+                if (!pending.isEmpty()) release();
+                gate.restart();
+                setGps(UIT);
+            }
+            long now = SystemClock.elapsedRealtime(), t = Rec.now();
+            boolean seen = writer != null && writer.points() > 0 && Rec.auto(this);
+            step(() -> {
+                auto.enable(Rec.auto(this), Rec.rest(this), now, t);
+                if (more) auto.started(seen, now, t);
+                auto.navigating(Rec.navigating, now, t);
+            });
+        }
+    }
+
+    // ------------------------------------------------------------------ automatisch: doen wat 'auto' zegt
+
+    private void newGate() {
+        // slaapt de processor, dan moet ook de barometer zijn metingen kunnen opsparen
+        boolean baroFits = baro == null || baro.getFifoReservedEventCount() >= 16 || baro.getFifoMaxEventCount() >= 100;
+        String never = Rec.batchNever(this);
+        gate = new BatchGate(Rec.visible || Rec.navigating, never != null ? never : baroFits ? null : "baro", SystemClock.elapsedRealtime());
+    }
+
+    /** Einde van een opname: onthouden hoe het bundelen ging. */
+    private void gateResult() {
+        BatchGate g = gate;
+        if (g == null) return;
+        boolean failed = g.off() && !"oud accu baro eerder".contains(g.why());
+        Rec.batchResult(this, modeJson(), g.proven(), failed);
+    }
+
+    /** Eén gebeurtenis verwerken en daarna gps, sensoren, wekker en melding gelijkzetten. Onder 'lock'. */
+    private void step(Runnable r) {
+        if (thread == null) return;
+        int was = auto.state;
+        r.run();
+        while (!auto.events.isEmpty()) handle(auto.events.remove(0));
+        if (thread == null) return;
+        setGps(!auto.gps ? UIT : auto.state == Auto.OPNEMEN ? NEEM_OP : KIJK);
+        rough(auto.state != Auto.WACHT || !Rec.auto(this) ? UIT : auto.coarse ? VRAAG : MEE);
+        arm(auto.motion, auto.quick);
+        long now = SystemClock.elapsedRealtime(), at = Math.max(now + 200, auto.wakeAt);
+        boolean needed = gps != NEEM_OP; // tijdens het opnemen komt er elke seconde een meting langs
+        if (!needed) at = now + 5 * 60_000; // en anders is er geen ontvangst
+        if (at > now + 48 * 3600_000L) {
+            if (autoAt != 0) getSystemService(AlarmManager.class).cancel(autoAlarm);
+            autoAt = 0;
+        } else if (autoAt == 0 || at < autoAt - 500 || needed && at > autoAt + 500 || !needed && at > autoAt + 60_000) {
+            autoAt = at;
+            try {
+                getSystemService(AlarmManager.class).setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, "firn:auto", autoAlarm, h);
+            } catch (RuntimeException e) { // zonder wekker: een gewone timer, die loopt zolang de processor wakker is
+                h.removeCallbacks(autoTimer);
+                h.postDelayed(autoTimer, at - now);
+            }
+        }
+        if (auto.state != was) {
+            Log.i(Rec.TAG, "automatisch " + was + " -> " + auto.state);
+            notified = "";
+            notification(Rec.gpsOn(this));
+            Rec.watchdog(this, true);
+            Rec.changed();
+        }
+    }
+
+    private void handle(Auto.Event e) {
+        long now = SystemClock.elapsedRealtime();
+        try {
+            switch (e.type) {
+                case Auto.START: // de metingen van vlak ervoor horen er ook bij
+                    while (peek.size() > 1 && peek.get(0).getTime() < e.from) {
+                        peek.remove(0);
+                        peekBaro.remove(0);
+                    }
+                    String day = peek.isEmpty() ? String.valueOf(Rec.now()) : String.valueOf(peek.get(0).getTime() - 1);
+                    if (!Rec.begin(this, day)) {
+                        auto.stopped(now, Rec.now());
+                        Rec.showBroken(this);
+                        break;
+                    }
+                    open(day);
+                    flushPeek(now);
+                    break;
+                case Auto.PAUSE:
+                    if (writer != null) writer.sync();
+                    dropPeek();
+                    break;
+                case Auto.STILL_HERE:
+                    fill(e.to, null, now);
+                    dropPeek();
+                    break;
+                case Auto.RESUME:
+                    fill(peek.isEmpty() ? Rec.now() : peek.get(0).getTime(), peek.isEmpty() ? null : peek.get(0), now);
+                    flushPeek(now);
+                    break;
+                default: // DONE
+                    TrackWriter w = writer;
+                    String done = id;
+                    closeTrack();
+                    gateResult();
+                    newGate();
+                    if (w != null) w.close();
+                    if (done != null) Rec.dayDone(this, done, e.from, e.to, screenOnSeconds());
+            }
+        } catch (IOException x) {
+            Log.w(Rec.TAG, "automatisch", x);
+        }
+    }
+
+    /**
+     * De pauze in het spoor: elke seconde een punt op dezelfde plek, zodat het spoor doorloopt (Insta360).
+     * De laatste seconden, tussen vertrek en de eerste meting, in een rechte lijn naar die meting ('next').
+     * Geen onnauwkeurigheid erbij: zo is te zien dat ze niet gemeten zijn.
+     */
+    private void fill(long to, Location next, long now) throws IOException {
+        TrackWriter w = writer;
+        if (w == null || w.points() == 0 || to - w.lastT() > 24 * 3600_000L) return;
+        double alt = last != null && last.hasAltitude() ? last.getAltitude() : Double.NaN;
+        double la = auto.pauseLat, lo = auto.pauseLon, d = next == null ? 0 : TrackStore.metres(la, lo, next.getLatitude(), next.getLongitude());
+        // vertrokken een paar seconden voor het seintje; op een controlepunt ontdekt: teruggerekend met 4 m/s
+        long go = d < 8 ? to : Math.max(w.lastT(), Math.min(to - (long) (d / 15 * 1000), auto.leftAt > 0 ? auto.leftAt - 5000 : to - (long) (d / 4 * 1000)));
+        for (long t = w.lastT() + 1000; t < to - 500; t += 1000) {
+            double f = t <= go ? 0 : (t - go) / (double) (to - go);
+            w.add(t, la + f * ((next == null ? la : next.getLatitude()) - la), lo + f * ((next == null ? lo : next.getLongitude()) - lo),
+                    f > 0 && next.hasAltitude() ? alt + f * (next.getAltitude() - alt) : alt, Double.NaN,
+                    f > 0 ? d / (to - go) * 1000 : 0, Double.NaN, Double.NaN, now);
+        }
+        w.sync();
+    }
+
+    private void flushPeek(long now) {
+        for (int i = 0; i < peek.size(); i++) {
+            Location l = peek.get(i);
+            if (write(l, peekBaro.get(i), now)) last = l;
+        }
+        dropPeek();
+    }
+
+    private void dropPeek() {
+        peek.clear();
+        peekBaro.clear();
+    }
+
+    private void closeTrack() {
+        writer = null;
+        id = null;
+        last = null;
+    }
+
+    private void setGps(int want) {
+        if (want == gps) return;
+        int was = gps;
+        gps = want;
+        if (want == UIT) {
+            getSystemService(LocationManager.class).removeUpdates(this);
+            getSystemService(AlarmManager.class).cancel(silent);
+            guardAt = 0;
+            gate.paused();
+            h.removeCallbacks(release);
+            holding = false;
+            pending.clear();
+            if (baro != null) getSystemService(SensorManager.class).unregisterListener(this);
+            if (wake.isHeld()) wake.release();
+            return;
+        }
+        if (was != UIT) return; // zelfde aanvraag, alleen gaan de metingen nu ergens anders heen
+        wake.acquire();
+        baroBatch = false;
+        if (baro != null) getSystemService(SensorManager.class).registerListener(this, baro, 1_000_000, h);
+        try {
+            request(false);
+        } catch (RuntimeException e) {
+            Log.w(Rec.TAG, "gps", e);
+        }
+    }
+
+    private void rough(int want) {
+        if (want == roughly) return;
+        roughly = want;
+        LocationManager lm = getSystemService(LocationManager.class);
+        lm.removeUpdates(rough);
+        if (want == UIT) return;
+        if (want == VRAAG) nudge.acquire(12_000);
+        try {
+            lm.requestLocationUpdates(want == VRAAG ? LocationManager.NETWORK_PROVIDER : LocationManager.PASSIVE_PROVIDER,
+                    want == VRAAG ? 1000L : 60_000L, want == VRAAG ? 0f : 100f, rough, thread.getLooper());
+        } catch (RuntimeException e) { // geen netwerklocatie op dit toestel: na 10 s volgt gps
+            Log.i(Rec.TAG, "geen grove plek: " + e);
+        }
+    }
+
+    /** Beide sensoren geven één seintje en staan dan uit. 'moving' reageert sneller, maar ook op friemelen: alleen in een pauze. */
+    private void arm(boolean s, boolean m) {
+        SensorManager sm = getSystemService(SensorManager.class);
+        if (still != null && s != stillOn) {
+            stillOn = s ? sm.requestTriggerSensor(onMove, still) : sm.cancelTriggerSensor(onMove, still) && false;
+        }
+        if (moving != null && m != movingOn) {
+            movingOn = m ? sm.requestTriggerSensor(onMove, moving) : sm.cancelTriggerSensor(onMove, moving) && false;
+        }
+    }
+
+    /** Main thread. */
+    private void moved(Sensor which) {
+        Handler to = h;
+        PowerManager.WakeLock n = nudge;
+        if (to == null || n == null) return;
+        n.acquire(2000);
+        to.post(() -> {
+            synchronized (lock) {
+                if (which == still) stillOn = false;
+                else movingOn = false;
+                step(() -> auto.motion(which == still, SystemClock.elapsedRealtime(), Rec.now()));
+            }
+        });
+    }
+
+    /** Main thread: schakelaar Automatisch om, of met de hand gestopt terwijl Automatisch aan blijft. */
+    void autoChanged(boolean stopped) {
+        TrackWriter w = null;
+        synchronized (lock) {
+            if (thread == null) return;
+            if (stopped) {
+                if (!pending.isEmpty()) release();
+                w = writer;
+                closeTrack();
+                dropPeek();
+                gateResult();
+                newGate();
+            }
+            long now = SystemClock.elapsedRealtime(), t = Rec.now();
+            step(() -> {
+                auto.enable(Rec.auto(this), Rec.rest(this), now, t);
+                if (stopped) auto.stopped(now, t);
+            });
+            notified = "";
+            notification(Rec.gpsOn(this));
+        }
+        if (w != null) w.close();
+    }
+
+    int autoState() {
+        Auto a = auto;
+        return a == null ? Auto.OPNEMEN : a.state;
+    }
+
+    long autoSince() {
+        Auto a = auto;
+        return a == null ? 0 : a.since;
+    }
+
+    /** Vervangt de vorige aanvraag van deze listener. */
+    private void request(boolean batch) {
+        requestedAt = SystemClock.elapsedRealtime();
+        LocationManager lm = getSystemService(LocationManager.class);
+        if (batch && Build.VERSION.SDK_INT >= 31) {
+            final Handler to = h;
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, new LocationRequest.Builder(1000)
+                    .setMinUpdateIntervalMillis(1000)
+                    .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
+                    .setMaxUpdateDelayMillis(BatchGate.BATCH_MS)
+                    .build(), to::post, this);
+        } else {
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, thread.getLooper());
+        }
+    }
+
+    // ------------------------------------------------------------------ gewoon of gebundeld
+
+    /** Main thread: de app komt in beeld of verdwijnt. */
+    void visible(boolean v) {
+        Handler to = h;
+        if (to == null) return;
+        to.post(() -> {
+            synchronized (lock) {
+                if (thread == null) return;
+                long now = SystemClock.elapsedRealtime();
+                step(() -> auto.navigating(Rec.navigating, now, Rec.now()));
+                int was = gate.mode();
+                gate.visible(v || Rec.navigating, now);
+                if (gate.mode() != was) switchMode();
+            }
+        });
+    }
+
+    /** Wekker: te lang geen metingen terwijl de processor mocht slapen. */
+    private void silent() {
+        synchronized (lock) {
+            guardAt = 0;
+            if (thread == null || gps != NEEM_OP || gate.mode() == BatchGate.GEWOON) return;
+            long now = SystemClock.elapsedRealtime();
+            if (now - Math.max(lastFixAt, requestedAt) < BatchGate.GUARD_MS - 1000) {
+                guard(now);
+                return;
+            }
+            gate.silent(now);
+            switchMode();
+        }
+    }
+
+    private void guard(long now) {
+        long at = Math.max(now, Math.max(lastFixAt, requestedAt)) + BatchGate.GUARD_MS;
+        if (at - guardAt < 2000) return; // losse leveringen: niet elke seconde een nieuwe wekker
+        guardAt = at;
+        try {
+            getSystemService(AlarmManager.class).setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, guardAt, "firn:stil", silent, h);
+        } catch (RuntimeException e) {
+            Log.w(Rec.TAG, "wekker", e);
+            gate.forbid("wekker"); // zonder vangnet niet slapen
+            switchMode();
+        }
+    }
+
+    /** De stand van 'gate' doorvoeren. Terug naar gewoon: eerst ophalen wat de chip nog heeft. */
+    private void switchMode() {
+        boolean batch = gate.mode() != BatchGate.GEWOON;
+        wake.acquire(); // in de stand gebundeld laat release() hem weer los
+        try {
+            if (!batch) {
+                hold(HOLD_SWITCH_MS);
+                if (Build.VERSION.SDK_INT >= 31) {
+                    getSystemService(LocationManager.class).requestFlush(LocationManager.GPS_PROVIDER, this, 1);
+                }
+                getSystemService(AlarmManager.class).cancel(silent);
+                guardAt = 0;
+                if (baro != null) getSystemService(SensorManager.class).flush(this);
+            }
+        } catch (RuntimeException e) {
+            Log.w(Rec.TAG, "flush", e);
+        }
+        try {
+            request(batch);
+        } catch (RuntimeException e) {
+            Log.w(Rec.TAG, "gps", e);
+        }
+        if (batch) guard(SystemClock.elapsedRealtime());
+        if (!holding) release();
+        Log.i(Rec.TAG, "opname " + modeJson());
+    }
+
+    private void hold(long ms) {
+        holding = true;
+        h.removeCallbacks(release);
+        h.postDelayed(release, ms);
+    }
+
+    @Override public void onFlushComplete(int requestCode) {
+        synchronized (lock) {
+            if (holding && baro == null && gate.mode() == BatchGate.GEWOON) release();
+        }
+    }
+
+    /** Barometer in dezelfde stand als de gps: opsparen zolang de processor mag slapen. */
+    private void baroMode() {
+        boolean batch = gate.mode() != BatchGate.GEWOON;
+        if (baro == null || batch == baroBatch) return;
+        baroBatch = batch;
+        SensorManager sm = getSystemService(SensorManager.class);
+        sm.unregisterListener(this);
+        sm.registerListener(this, baro, 1_000_000, batch ? (int) (BatchGate.BATCH_MS * 1000) : 0, h);
+    }
+
+    String modeJson() {
+        BatchGate g = gate;
+        if (g == null) return null;
+        String m = g.mode() == BatchGate.GEWOON ? "gewoon" : g.mode() == BatchGate.PROEF ? "proef" : "gebundeld";
+        return "{\"mode\":\"" + m + "\",\"why\":\"" + g.why() + "\",\"proven\":" + g.proven() + ",\"off\":" + g.off()
+                + ",\"bundledPct\":" + g.bundledPct() + "}";
+    }
+
+    // ------------------------------------------------------------------ metingen
+
+    @Override public void onLocationChanged(Location l) {
+        deliver(Collections.singletonList(l));
+    }
+
+    @Override public void onLocationChanged(List<Location> l) {
+        deliver(l);
+    }
+
+    private void deliver(List<Location> l) {
+        long now = SystemClock.elapsedRealtime();
+        List<Location> in = new ArrayList<>(l);
+        Collections.sort(in, (a, b) -> Long.compare(a.getTime(), b.getTime()));
+        long[] t = new long[in.size()];
+        float[] acc = new float[t.length];
+        for (int i = 0; i < t.length; i++) {
+            t[i] = in.get(i).getTime();
+            acc[i] = in.get(i).hasAccuracy() ? in.get(i).getAccuracy() : 999;
+        }
+        synchronized (lock) {
+            if (thread == null || t.length == 0 || gps == UIT) return;
+            if (gps == KIJK) {
+                lastFixAt = now;
+                for (int i = 0; i < in.size() && gps != UIT; i++) {
+                    if (gps == NEEM_OP) pending.add(in.get(i)); // net begonnen: de rest hoort bij het spoor
+                    else one(in.get(i), now, i == in.size() - 1);
+                }
+                if (!pending.isEmpty()) release();
+                return;
+            }
+            if (writer == null) return;
+            int was = gate.mode();
+            gate.report(t, acc, now);
+            pending.addAll(in);
+            lastFixAt = now;
+            int mode = gate.mode();
+            // van proef naar gebundeld blijft de aanvraag gelijk: de chip niet laten herstarten
+            if (mode != was && (was == BatchGate.GEWOON || mode == BatchGate.GEWOON)) {
+                switchMode();
+                return;
+            }
+            if (mode != BatchGate.GEWOON) {
+                guard(now);
+                if (baro != null && !holding) { // eerst de opgespaarde luchtdruk erbij
+                    // niet tijdens de proef: een tijdslimiet zou de vaste wakelock vervangen
+                    if (mode == BatchGate.GEBUNDELD) wake.acquire(HOLD_BARO_MS + 1000);
+                    if (getSystemService(SensorManager.class).flush(this)) hold(HOLD_BARO_MS);
+                }
+            }
+            if (!holding) release();
+        }
+    }
+
+    @Override public void onFlushCompleted(Sensor s) {
+        synchronized (lock) {
+            if (holding && gate.mode() != BatchGate.GEWOON) release();
+        }
+    }
+
+    /** Alles wat klaarligt op volgorde wegschrijven. */
+    private void release() {
+        holding = false;
+        h.removeCallbacks(release);
+        TrackWriter w = writer;
+        String cur = id; // close() op de main thread kan 'id' tussendoor leegmaken
+        if (w == null || cur == null || thread == null) {
+            pending.clear();
+            return;
+        }
+        long now = SystemClock.elapsedRealtime(), oldest = 0;
+        boolean firstFix = last == null, added = false;
+        Collections.sort(pending, (a, b) -> Long.compare(a.getTime(), b.getTime()));
+        List<Location> todo = new ArrayList<>(pending);
+        pending.clear();
+        for (Location l : todo) {
+            boolean single = todo.size() == 1 && gate.mode() == BatchGate.GEWOON;
+            long at = single ? now : gate.elapsed(l.getTime());
+            float p = baro == null || (!single && !baroClockOk) ? Float.NaN : pressure.near(at);
+            if (gps != NEEM_OP || writer != w) break; // zojuist in pauze gegaan
+            if (!write(l, p, now)) continue;
+            last = l;
+            added = true;
+            if (!single) oldest = Math.max(oldest, now - at);
+            Rec.fix(l);
+            step(() -> auto.fix(l.getTime(), l.getLatitude(), l.getLongitude(), l.hasAltitude() ? l.getAltitude() : Double.NaN,
+                    l.hasSpeed() ? l.getSpeed() : Double.NaN, l.hasAccuracy() ? l.getAccuracy() : 999, now));
+        }
+        if (gps != NEEM_OP || writer != w) return;
+        try {
+            // een bundel is al oud, en in de slaapstand lopen timers niet: meteen veilig op de opslag
+            if (oldest > 2000 || gate.mode() == BatchGate.GEBUNDELD) w.sync();
+        } catch (IOException e) {
+            Log.w(Rec.TAG, "sync", e);
+        }
+        scheduleSync(w, now);
+        baroMode();
+        if (added) {
+            if (now - lastBattLog >= BattLog.EVERY_MS && cur.equals(Rec.activeId(this))) {
+                lastBattLog = now;
+                Rec.logBattery(this, cur, screenOnSeconds());
+            }
+            // met het scherm uit ziet niemand de melding; bij scherm aan wordt hij meteen bijgewerkt
+            if (screenOn && now - lastNotify >= 10_000) {
+                lastNotify = now;
+                notification(true);
+            }
+            if (firstFix) Rec.changed();
+        }
+        if (gate.mode() == BatchGate.GEBUNDELD && wake.isHeld()) wake.release();
+    }
+
+    /** Meting tijdens het kijken: bewaren tot blijkt of hij erbij hoort. */
+    private void one(Location l, long now, boolean newest) {
+        peek.add(l);
+        peekBaro.add(baro == null || !newest ? Float.NaN : pressure.near(now));
+        if (peek.size() > 1800) {
+            peek.remove(0);
+            peekBaro.remove(0);
+        }
+        Rec.fix(l);
+        step(() -> auto.fix(l.getTime(), l.getLatitude(), l.getLongitude(), l.hasAltitude() ? l.getAltitude() : Double.NaN,
+                l.hasSpeed() ? l.getSpeed() : Double.NaN, l.hasAccuracy() ? l.getAccuracy() : 999, now));
+    }
+
+    private boolean write(Location l, float p, long now) {
+        TrackWriter w = writer;
+        try {
+            return w != null && w.add(l.getTime(), l.getLatitude(), l.getLongitude(),
+                    l.hasAltitude() ? l.getAltitude() : Double.NaN, Float.isNaN(p) ? Double.NaN : altitude(p),
+                    l.hasSpeed() ? l.getSpeed() : Double.NaN,
+                    l.hasAccuracy() ? l.getAccuracy() : Double.NaN,
+                    l.hasBearing() ? l.getBearing() : Double.NaN, now);
+        } catch (IOException e) {
+            Log.w(Rec.TAG, "schrijven", e); // schijf vol: blijven proberen
+            return false;
+        }
+    }
+
+    /** Vangnet als er geen metingen meer komen. Bij elke seconde een meting gaat hij nooit af. */
+    private void scheduleSync(TrackWriter w, long now) {
+        long in = w.syncIn(now);
+        if (in < 0) h.removeCallbacks(lateSync);
+        else if (!h.hasCallbacks(lateSync)) h.postDelayed(lateSync, in);
+    }
+
+    private void lateSync() {
+        TrackWriter w = writer;
+        if (w == null || thread == null) return;
+        long now = SystemClock.elapsedRealtime();
+        try {
+            w.syncIfDue(now);
+        } catch (IOException e) {
+            Log.w(Rec.TAG, "sync", e);
+        }
+        if (w.syncIn(now) >= 0) h.postDelayed(lateSync, Math.max(500, w.syncIn(now)));
+    }
+
+    private static double altitude(float hPa) {
+        return SensorManager.getAltitude(SensorManager.PRESSURE_STANDARD_ATMOSPHERE, hPa);
+    }
+
+    private void notification(boolean gpsOn) {
+        TrackWriter w = writer;
+        String text = gpsOn + Rec.km(w == null ? 0 : w.distanceM()) + autoState();
+        if (text.equals(notified)) return;
+        notified = text;
+        Rec.notificationManager(this).notify(Rec.NID_REC, notice(gpsOn));
+    }
+
+    private Notification notice(boolean gpsOn) {
+        String active = Rec.activeId(this);
+        if (active == null) return Rec.waiting(this, gpsOn);
+        TrackWriter w = writer;
+        boolean pause = auto != null && auto.state == Auto.PAUZE;
+        return Rec.recording(this, pause ? auto.since : Long.parseLong(active), w == null ? 0 : w.distanceM(), gpsOn, pause);
+    }
+
+    // op Android 10 zijn deze drie verplicht
+    @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
+    @Override public void onProviderEnabled(String provider) {
+        notification(true);
+        Rec.changed();
+    }
+    @Override public void onProviderDisabled(String provider) {
+        notification(false);
+        Rec.changed();
+    }
+
+    @Override public void onSensorChanged(SensorEvent e) {
+        long now = SystemClock.elapsedRealtime(), at = e.timestamp / 1_000_000;
+        // sommige toestellen geven sensoren een andere klok; dan telt het moment van binnenkomst
+        if (!baroBatch) {
+            baroClockOk = Math.abs(now - at) < 2000;
+            if (!baroClockOk) gate.forbid("baro"); // luchtdruk zou bij de verkeerde plek komen
+        }
+        pressure.add(baroClockOk ? at : now, e.values[0]);
+    }
+
+    @Override public void onAccuracyChanged(Sensor s, int accuracy) {}
+
+    private synchronized void screen(boolean on) {
+        long now = SystemClock.elapsedRealtime();
+        if (screenOnSince >= 0) screenOnMs += now - screenOnSince;
+        screenOnSince = on ? now : -1;
+        screenOn = on;
+        Handler to = h;
+        if (on && to != null) to.post(() -> {
+            lastNotify = SystemClock.elapsedRealtime();
+            notification(Rec.gpsOn(this));
+        });
+    }
+
+    synchronized long screenOnSeconds() {
+        return (screenOnMs + (screenOnSince >= 0 ? SystemClock.elapsedRealtime() - screenOnSince : 0)) / 1000;
+    }
+
+    // ------------------------------------------------------------------ voor state()
+
+    Location lastFix() { return last; }
+
+    int points() {
+        TrackWriter w = writer;
+        return w == null ? -1 : w.points();
+    }
+
+    TrackStore.Stats stats() {
+        TrackWriter w = writer;
+        return w == null ? null : w.stats();
+    }
+
+    boolean receivedWithin(long ms) {
+        BatchGate g = gate;
+        if (limited) return false;
+        if (thread != null && gps != NEEM_OP) return true; // wacht of pauze: stil hoort zo
+        if (g != null && g.mode() != BatchGate.GEWOON) ms += BatchGate.GUARD_MS;
+        return lastFixAt > 0 && SystemClock.elapsedRealtime() - Math.max(lastFixAt, requestedAt) < ms;
+    }
+
+    // ------------------------------------------------------------------ einde
+
+    void shutdown() {
+        if (thread != null && (id != null || gate.off() || gate.proven())) gateResult();
+        end();
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        Rec.notificationManager(this).cancel(Rec.NID_REC);
+        stopSelf();
+    }
+
+    private void end() {
+        if (instance == this) instance = null;
+        TrackWriter w;
+        synchronized (lock) {
+            if (thread != null) {
+                if (!pending.isEmpty()) release(); // kan nog iets aanzetten, dus vóór het opruimen
+                getSystemService(LocationManager.class).removeUpdates(this);
+                getSystemService(LocationManager.class).removeUpdates(rough);
+                getSystemService(AlarmManager.class).cancel(silent);
+                getSystemService(AlarmManager.class).cancel(autoAlarm);
+                arm(false, false);
+                gps = UIT;
+                roughly = UIT;
+                autoAt = 0;
+                dropPeek();
+                SensorManager sm = getSystemService(SensorManager.class);
+                if (sm != null) sm.unregisterListener(this);
+                if (screen != null) unregisterReceiver(screen);
+                screen = null;
+                h.removeCallbacksAndMessages(null);
+                thread.quitSafely();
+                thread = null;
+            }
+            if (wake != null && wake.isHeld()) wake.release();
+            if (nudge != null && nudge.isHeld()) nudge.release();
+            w = writer;
+            closeTrack();
+        }
+        if (w != null) w.close();
+    }
+
+    @Override public void onDestroy() {
+        end();
+        super.onDestroy();
+    }
+}

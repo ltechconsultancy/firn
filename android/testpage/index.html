@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Firn testpagina</title>
+<style>
+ :root{color-scheme:light dark;--sat:0px;--sab:0px}
+ body{font:16px monospace;margin:0;padding:calc(var(--sat) + 12px) 12px calc(var(--sab) + 12px)}
+ button{font:inherit;min-height:48px;margin:4px 4px 4px 0;padding:0 14px}
+ pre{white-space:pre-wrap;word-break:break-all}
+</style></head><body>
+<h1>Firn testpagina</h1>
+<p>Alleen voor als web/ nog ontbreekt.</p>
+<div id="b"></div><pre id="out"></pre>
+<script>
+const N = window.FirnNative, out = document.getElementById('out');
+const log = s => out.textContent = s + '\n' + out.textContent.slice(0, 4000);
+const btn = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => log(t + ': ' + f()); document.getElementById('b').append(b); };
+if (N) {
+  btn('state', () => N.state()); btn('start', () => N.start()); btn('stop', () => confirm('Stoppen?') ? N.stop() : '-');
+  btn('tracks', () => N.listTracks()); btn('test aan', () => N.deviceTest(true)); btn('test uit', () => N.deviceTest(false));
+  btn('device', () => N.device()); btn('batterij', () => N.openSettings('battery'));
+  btn('autostart', () => N.openSettings('autostart')); btn('locatie', () => N.openSettings('location'));
+  btn('delen', () => N.share('test.gpx', 'application/gpx+xml', '<gpx version="1.1" creator="firn"></gpx>'));
+} else log('geen FirnNative');
+window.onFirnEvent = e => log('event ' + e.type + ' ' + (N ? N.state() : ''));
+for (const u of ['data/link.json', 'vendor/fonts/Noto Sans Medium/0-255.pbf'])
+  fetch(u).then(r => log(u + ' ' + r.status + ' ' + r.headers.get('content-type'))).catch(e => log(u + ' ' + e));
+</script></body></html>

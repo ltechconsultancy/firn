@@ -1,0 +1,164 @@
+# Firn: Android-schil
+
+WebView op `https://firn.local/` met de app uit `../web`, plus gps-opname, delen en de Toestelcheck.
+Geen Gradle, geen libraries. minSdk 29, targetSdk 35.
+
+## Bouwen en testen
+
+```sh
+./test.sh     # JVM-tests: spoorbestand, batterijlog, MIME, en de echte RecorderService op een nep-Android (F1, F2, F3)
+./build.sh    # -> dist/firn-v0.1.1.apk
+```
+
+- `build.sh` kopieert `../web` naar de assets (webp, pbf, png en woff2 worden niet nog eens gecomprimeerd).
+  Ontbreekt `web/index.html`, dan gaat `testpage/index.html` mee.
+- Signing: maak eerst een eigen sleutel in `signing/` en bewaar die, anders installeert een update niet
+  over de vorige heen: `keytool -genkeypair -keystore signing/firn.p12 -storetype PKCS12 -alias firn -keyalg RSA -keysize 4096 -validity 10000 -dname CN=Firn`.
+  Bouw daarna met `KS_PASS=<wachtwoord> ./build.sh`.
+- Versie: `VERSION_NAME` / `VERSION_CODE` bovenin `build.sh`.
+
+## Werking
+
+| Bestand | Wat |
+|---|---|
+| `MainActivity` | WebView, bestanden uit de APK, insets (`--sat`, `--sab`, ook `--sar`, `--sal`), terugknop, toestemmingen, instellingen, delen |
+| `Bridge` | `window.FirnNative` |
+| `MediaBridge`, `Chooser` | `window.FirnDeel`: beelden en video's delen of in de galerij zetten, foto of video kiezen |
+| `Codec`, `Yuv` | Terugval voor video maken: H.264-encoder van het toestel. Kleuromzetting is pure Java, getest op de JVM |
+| `RecorderService` | Foreground service (location): 1 meting per seconde, barometer als die er is, wakelock, melding |
+| `Auto`, `Terrain` | Automatisch opnemen: wacht, neemt op, pauze, dag klaar. Pure Java. `Terrain` leest `web/data/terrein.txt` (liften, pisten, wegen; `node tools/terrein.mjs` na nieuwe kaartdata) |
+| `Speak` | Nederlandse stem (muziek even zachter) en trillen, voor navigeren |
+| `BatchGate`, `Baro` | Mag de gps-chip opsparen? En luchtdruk bij de goede seconde. Pure Java, getest op de JVM |
+| `Rec` | Opnamestand, start/stop, meldingen, waakhond, batterijlog |
+| `ResumeReceiver` | Na herstart of als Android de service stopte: melding "Opname onderbroken" |
+| `TrackStore`, `TrackWriter`, `BattLog`, `Assets` | Pure Java, getest op de JVM |
+| `DeviceCheck` | `device()` en `deviceTest(on)` |
+| `ShareProvider` | Alleen-lezen `content://` voor gedeelde bestanden, niet exported, alleen met grant |
+
+**Gewoon of gebundeld.** Een opname begint altijd gewoon: elke seconde een levering, wakelock vast. Is de app
+niet in beeld en is de ontvangst een minuut goed, dan probeert Firn of de chip 7 s kan opsparen
+(`setMaxUpdateDelayMillis`), eerst met wakelock. Gaan 12 bundels goed, dan gaat de wakelock los en mag de
+processor tussendoor slapen. Een app kan niet vragen of de chip dit kan (`getGnssBatchSize` is niet publiek),
+dus telt alleen wat er gemeten wordt. Terug naar gewoon bij: een gat, levering na meer dan 9 s, foute tijden, losse
+leveringen, 10 s stilte (wekker) of de app in beeld. Drie missers: deze opname niet meer. Twee opnames mislukt:
+niet meer tot een update van Android of Firn. Het blijft altijd 1 punt per seconde.
+Voorwaarden: Android 12, geen batterijbeperking, en een barometer (als die er is) met eigen buffer.
+De Toestelcheck toont de stand en de reden, `adb logcat -s firn` elke wissel.
+
+**Opslag.** Elke geleverde meting gaat direct naar Android (een crash kost niets). Gewoon: fsync na 7,5 tot
+8,5 s, ook als de gps wegvalt. Gebundeld: fsync bij elke bundel. Een lege batterij kost zo hooguit zo'n 9 s; een
+crash kost gebundeld ook wat er nog in de chip zat (hooguit 7 s). Een halve regel wordt bij het
+hervatten weggehaald. Onnauwkeurige metingen blijven staan, met `acc`.
+
+**Onderbroken opname.** De actieve opname staat in de voorkeuren. Stopt Android het proces, dan probeert
+de service opnieuw (`START_STICKY`) en schrijft hij door in hetzelfde bestand. Mag dat niet vanuit de
+achtergrond, of komt er binnen 60 s geen locatie, dan verschijnt "Opname onderbroken, tik om door te gaan".
+Elke 10 minuten kijkt een waakhond (met Automatisch in de wacht elk kwartier, 's nachts niet); dan of na een herstart
+staat er "Automatisch opnemen staat stil, tik om verder te gaan". De app openen hervat vanzelf.
+Ligt de laatste meting meer dan 8 uur terug, dan wordt de opname afgesloten in plaats van hervat.
+
+**Automatisch opnemen.** De service blijft draaien vanaf het moment dat de schakelaar aangaat (app in beeld, dus
+geen locatie "altijd" nodig).
+- *Wacht*: gps uit. Een seintje van de sensor voor echt verplaatsen (`TYPE_SIGNIFICANT_MOTION`) geeft een controlepunt,
+  ver weg met een grove plek, dichterbij met gps, vaker naarmate een lift dichterbij komt. Binnen 150 m van een lift of piste
+  kijkt de gps mee zolang je beweegt. 's Nachts (22:30 tot 6:00) niets.
+- *Neemt op*: na 130 m langs een liftkabel of 150 m omlaag over een piste, niet over een weg. De metingen van
+  3 minuten ervoor komen mee, dus de eerste lift staat er helemaal op.
+- *Pauze*: 5 minuten op dezelfde plek (45 minuten op de kabel van een lift, bij met de hand opnemen en bij navigeren), of
+  10 minuten geen ontvangst. Gps uit, sensoren aan, elke 2 tot 10 minuten een controlepunt. Bij hervatten vult de service de
+  pauze met 1 punt per seconde op dezelfde plek. Die regels hebben **geen nauwkeurigheid** (leeg veld): zo zijn ze te
+  herkennen als niet gemeten. Zonder bewegingssensor pauzeert Firn niet.
+- *Dag klaar*: na 17:30 een uur geen lift of afdaling, of weg uit het gebied (10 minuten, voor 15:00 een half uur). Alles tot
+  3 minuten voor de eerste en vanaf 3 minuten na de laatste keer gaat eraf; het volledige spoor blijft als `<id>.raw.csv`.
+- Met de hand stoppen: Automatisch begint pas de volgende ochtend weer.
+
+**Navigeren** (`navigate(true)`): elke meting gaat naar `window.onFirnFix`, de WebView loopt door met het scherm uit en er
+wordt niet gebundeld.
+
+**Stoppen.** De knop Stop in de melding opent de app (eerst ontgrendelen) en vraagt om bevestiging.
+
+**Zonder opname en zonder Automatisch** draait er niets: geen service, wakelock, alarm of netwerk.
+
+**Scherm uit.** De WebView staat stil (`onPause`, `pauseTimers`), haalt niets op en vraagt geen plek. De melding
+wordt alleen bijgewerkt met het scherm aan, en meteen als het aangaat.
+
+**Meten hoeveel werk het webdeel doet:** `node ../tests/verbruik.mjs [projectmap]` (tellingen, geen verbruik).
+
+**Web.** Alleen `firn.local` komt uit de APK en alleen die pagina kan bij `FirnNative` (andere links
+openen in de browser; frames en scripts van buiten zijn geblokkeerd met een CSP). Gewoon http wordt
+geweigerd. Wisselt de telefoon tussen licht en donker, dan laadt de pagina opnieuw.
+
+**Toestelcheck.** `lastRecording.longestGapS` telt ook het stuk tussen de laatste meting en stoppen mee,
+niet het wachten op de eerste fix. `expected` is 1 punt per seconde over diezelfde periode.
+De batterijlog geeft pas een percentage per uur na 15 minuten en niet als er geladen is. De stappenteller
+levert zonder de toestemming "lichamelijke activiteit" niets; die vraagt de app bewust niet
+(`needsPermission: true` in `device()`).
+
+## Xiaomi / HyperOS (eenmalig)
+
+1. App-info: **Autostart** aan (nodig voor de melding na een herstart).
+2. App-info > Batterij: **Geen beperkingen**.
+3. Recente apps: **slotje** op Firn. Zonder slotje kan wegvegen de app helemaal stoppen.
+4. Nooit "Gedwongen stoppen" tijdens een skidag.
+
+Sideloaden: waarschuwt Play Protect, kies "toch installeren".
+
+## Testlijst voor de Xiaomi 15T
+
+Er is geen emulator: alles hieronder is **alleen op de telefoon** te testen. Buiten, met zicht op de lucht.
+
+1. **Installeren en openen.** Kaart zichtbaar, ook in vliegtuigstand. Niets achter het camera-gaatje of
+   de navigatiebalk. Noteer of openen tot kaart onder 2 s blijft.
+2. **Licht/donker** omzetten in het snelmenu: app volgt.
+3. **Terugknop/veeg:** sluit eerst een paneel, daarna pas de app.
+4. **Toestelcheck:** versnellingsmeter, gyroscoop, kompas en gps geven waarden; barometer "niet aanwezig".
+   Ga terug: het gps-icoon in de statusbalk verdwijnt.
+5. **Opname starten:** vraagt exacte locatie en meldingen. Binnen 1 s loopt de opname. Melding toont duur
+   en afstand.
+6. **Scherm uit, 20 minuten lopen met de telefoon in je zak.** Daarna: live scherm binnen 2 s actueel,
+   langste gat <= 5 s, punten bijna gelijk aan verwacht (>= 99 %).
+   **Kijk in de Toestelcheck bij "Manier van opnemen"** en noteer wat er staat: gebundeld met een percentage, of
+   gewoon met een reden. Beide zijn goed. Sluit andere apps die gps gebruiken, anders blijft het gewoon.
+7. **Stop in de melding** op het vergrendelscherm: eerst ontgrendelen, dan vraagt de app of je wilt stoppen.
+   "Doorgaan" laat de opname lopen.
+8. **Onderbreken:** tijdens een opname de app wegvegen uit Recente (met en zonder slotje). Loopt de
+   melding door? Zo niet: openen, de opname gaat in hetzelfde spoor verder.
+9. **Herstart** tijdens een opname: melding "Opname onderbroken"; tikken gaat door in hetzelfde spoor.
+10. **Gps uit** tijdens een opname: melding zegt "Gps staat uit"; weer aan: metingen komen terug.
+11. **Delen:** "Naar Insta360" opent het deelmenu, de GPX komt aan in de Insta360-app en de tijd klopt.
+12. **Instellingen-knoppen:** batterij, autostart, locatie openen het juiste scherm op HyperOS.
+13. **Mijn locatie** op de kaart werkt na toestemming.
+14. **Hele skidag:** kijk in de Toestelcheck naar langste gat en batterij per uur (nulmeting).
+15. **Bundelen en wisselen:** doe tijdens een opname 5 keer het scherm een paar minuten uit en dan de app open.
+    Langste gat blijft <= 5 s. Staat er bij de Toestelcheck "wisselen", dan herstart de chip te traag en neemt
+    Firn vanzelf gewoon op.
+16. **Klopt er iets niet met gebundeld opnemen?** Zet de batterijbeperking weer aan: dan bundelt Firn niet. Meld het.
+17. **Melding:** scherm uit, 500 m lopen, scherm aan: de afstand op het vergrendelscherm is meteen bij.
+18. **Mijn plek zonder opname:** knop aan en weer uit, of naar een ander scherm, of scherm uit: het gps-icoon
+    verdwijnt uit de statusbalk.
+19. **App open zonder opname, dan scherm uit:** Instellingen > Batterij toont Firn niet als verbruiker op de
+    achtergrond.
+
+### Delen (v0.3)
+
+Alles hieronder kan alleen op het toestel zelf: op de pc is er geen echte WebView, videochip, galerij of deelmenu.
+
+D1. **Video maken:** Dag > Delen > Video > 10 s, 9:16. Lukt het, hoe lang duurt het, en speelt hij in de galerij? Zie je rare
+    kleuren, een groene rand of een scheef beeld: meld het met een schermafbeelding.
+D2. **Bewaar:** het bestand staat in de galerij onder Films/Firn of Afbeeldingen/Firn.
+D3. **Deel** naar Instagram (Story en Reel), WhatsApp en TikTok: komt het heel aan, en staan de cijfers vrij van de knoppen?
+D4. **Eigen clip:** kies een platte clip uit de Insta360-app. Vindt Firn de tijd vanzelf (en staat erbij waar die vandaan komt)?
+    Schuif door de clip: het beeld loopt mee. Maak de video en controleer het geluid.
+D5. **Clip van de telefoon** (ook HEVC) en een **staande** clip: niet gedraaid, geluid gelijk.
+D6. **Scherm uit of andere app** tijdens het maken: hij wacht, en gaat verder als je terugkomt.
+D7. **Annuleren** halverwege, daarna nog een keer maken.
+D8. **Losse overlay:** doorzichtige afbeelding en video op blauw in CapCut, kleur weghalen met Chroma-key.
+D9. **Drie afdalingen naar Insta360:** drie losse GPX-bestanden tegelijk. Neemt de Insta360-app ze alle drie aan, of maar één?
+20. **Automatisch aan** op Opnemen, scherm uit, naar de lift lopen. In de lift: melding "Opname loopt". Kijk later bij
+    Dagen of de eerste lift er helemaal op staat.
+21. **Hut:** na ruim 5 minuten zitten zegt de melding "Pauze" en verdwijnt het gps-icoon. Vertrek met de telefoon in je zak:
+    hoeveel seconden tot "Opname loopt"? In de simulatie hooguit 15; de echte sensor kan trager zijn. Noteer het.
+22. **'s Avonds:** melding "Dag opgeslagen" tussen 17:30 en een uur na je laatste afdaling. Probeer ook "Toch doorgaan".
+23. **Herstart** met Automatisch aan: melding "Automatisch opnemen staat stil". Tikken zet hem weer aan.
+24. **Door het dal rijden, wandelen in het dorp:** er mag geen dag bijkomen.
+25. **Navigeren met het scherm uit:** aanwijzingen klinken door, muziek gaat alleen even zachter.

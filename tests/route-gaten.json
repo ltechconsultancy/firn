@@ -1,0 +1,136 @@
+{
+ "uitleg": "Elk liftpaar binnen een gebied dat in het netwerk niet verbonden is, valt onder een regel in \"los\" (de test controleert dat). richting: uit = je komt er wel, maar niet meer weg; in = je komt er niet; beide = helemaal los.",
+ "los": [
+  {
+   "a": "arena",
+   "naam": "Gerlosstein",
+   "liften": [
+    "4d1a71aa69",
+    "d6785eda68",
+    "b260a3d80e",
+    "321a85e0f0"
+   ],
+   "richting": "beide",
+   "oordeel": "echt",
+   "waarom": "Staat op de pistekaart los van Zell, bereikbaar met de skibus",
+   "bron": "Zillertal Arena Map & Info 2025-2026"
+  },
+  {
+   "a": "arena",
+   "naam": "Eberharters Almdorflift, Königsleiten",
+   "liften": [
+    "0ccb956716"
+   ],
+   "richting": "uit",
+   "oordeel": "echt",
+   "waarom": "Oefenlift in het dorp. Het dal ligt 43 m lager dan de Dorfbahn, 210 m verder; geen piste ernaartoe terug op de kaart",
+   "bron": "Zillertal Arena Map & Info 2025-2026"
+  },
+  {
+   "a": "arena",
+   "naam": "Naamloze sleeplift in Gerlos",
+   "liften": [
+    "42ad311514"
+   ],
+   "richting": "uit",
+   "oordeel": "waarschijnlijk echt",
+   "waarom": "Oefenlift in het dorp, 550 m over de weg naar de Dorfbahn. Niet op de pistekaart terug te vinden",
+   "bron": "Zillertal Arena Map & Info 2025-2026"
+  },
+  {
+   "a": "mayrhofen",
+   "naam": "Ahorn",
+   "liften": [
+    "194f2d4a38",
+    "131d1bcdfe",
+    "c8b2cd2abe",
+    "382c3774cb",
+    "b0704822dd",
+    "f89c7657b7"
+   ],
+   "richting": "beide",
+   "oordeel": "echt",
+   "waarom": "Eigen berg, ongeveer 400 m lopen tussen Ahornbahn en Penkenbahn",
+   "bron": "skiresort.info, slope offering Mayrhofen"
+  },
+  {
+   "a": "mayrhofen",
+   "naam": "Hinterangerlift, Lanersbach",
+   "liften": [
+    "781694cb99"
+   ],
+   "richting": "beide",
+   "oordeel": "echt",
+   "waarom": "Losse dorpslift",
+   "bron": "Winterpanorama Mayrhofner Bergbahnen"
+  },
+  {
+   "a": "hintertux",
+   "naam": "Babylift Hintertux",
+   "liften": [
+    "ec1f28c8b4"
+   ],
+   "richting": "uit",
+   "oordeel": "gat, niet gerepareerd",
+   "waarom": "Flohpark in het dal, 380 m vlak lopen naar de Gletscherbus. Op de kaart staat geen piste terug",
+   "bron": "Winterpanorama Mayrhofner Bergbahnen"
+  }
+ ],
+ "gerepareerd": [
+  {
+   "naam": "77b naar de Eggalmbahn, Lanersbach",
+   "m": 229,
+   "zie": "tools/build_net.py FIXES",
+   "bron": "Winterpanorama Mayrhofner Bergbahnen"
+  },
+  {
+   "naam": "1 Schwarze Pfanne naar Gletscherbus 1, Hintertux",
+   "m": 150,
+   "zie": "tools/build_net.py FIXES",
+   "bron": "OSM way/1163943396, way/702586418; skiresort.info"
+  },
+  {
+   "naam": "11 Kaserer naar het dal van Kaserer 1",
+   "m": 168,
+   "zie": "tools/build_net.py FIXES",
+   "bron": "Winterpanorama Mayrhofner Bergbahnen"
+  }
+ ],
+ "open": [
+  {
+   "naam": "Bergstation Eggalmbahn naar Beilspitzlift",
+   "gevolg": "De app stuurt je eerst via de Lattenalm-lift. Op de kaart ligt het lifteinde vlakbij (Egger Skialm), maar er is geen piste getekend",
+   "oordeel": "onzeker, ter plekke bekijken"
+  },
+  {
+   "naam": "Kinderland Horberg (oefenlift dal)",
+   "gevolg": "Niet bereikbaar in de app, 250 m lopen vanaf de Horbergbahn",
+   "oordeel": "gat, onbelangrijk"
+  },
+  {
+   "naam": "Tweede tak van 31a in Gerlos",
+   "gevolg": "Lijn stopt 450 m voor de Dorfbahn. De andere tak werkt",
+   "oordeel": "gat, onbelangrijk"
+  },
+  {
+   "naam": "Stoeltjesliften omlaag: Krummbach X-Press, Teufeltal, Lärchwald-Express, Gefrorene Wand 3b, Kombibahn Penken",
+   "gevolg": "Alleen gebaseerd op oneway=no in OpenStreetMap. De app zegt erbij dat je het moet vragen (ask: true)",
+   "oordeel": "onzeker, ter plekke vragen"
+  },
+  {
+   "naam": "Geols, Spieljoch",
+   "gevolg": "OSM en pistekaart: zwarte piste. LiftRadar noemt \"8 Geols\" een skiroute en die is niet gekoppeld, dus de status van deze afdaling is in de app onbekend",
+   "oordeel": "kleur en status controleren"
+  },
+  {
+   "naam": "\"Piste 10\" bij Plattenkogel X-Press I, Hochkrimml",
+   "gevolg": "Nummer in OpenStreetMap klopt niet met de pistekaart (daar 70)",
+   "oordeel": "fout in OSM, alleen het nummer"
+  },
+  {
+   "naam": "75 Rastkogel naar Eggalm",
+   "gevolg": "LiftRadar zegt skiroute, pistekaart zegt rode piste. De app houdt rood aan",
+   "oordeel": "onzeker"
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+android/build/
+android/dist/
+android/signing/
+screenshots/
+overzicht/
+node_modules/
+__pycache__/
+*.p12
+*.jks
+.env

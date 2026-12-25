@@ -1,0 +1,219 @@
+package nl.ltechconsultancy.firn;
+
+import android.hardware.Sensor;
+import android.hardware.SensorManager;
+import android.location.Location;
+import android.util.Log;
+import android.webkit.JavascriptInterface;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
+
+/** window.FirnNative. Alle methodes synchroon, altijd een String (contract in het plan). */
+final class Bridge {
+    private static final String OK = "{\"ok\":true}";
+    private static final String FAIL = "{\"ok\":false}";
+
+    private final MainActivity a;
+    private final DeviceCheck device;
+
+    Bridge(MainActivity a, DeviceCheck device) {
+        this.a = a;
+        this.device = device;
+    }
+
+    private static Object n(Object o) {
+        return o == null ? JSONObject.NULL : o;
+    }
+
+    @JavascriptInterface public String state() {
+        if (!a.pageOk) return "{}";
+        try {
+            String id = Rec.activeId(a);
+            RecorderService s = RecorderService.instance;
+            int points = 0;
+            Location l = null;
+            if (id != null) {
+                points = s == null ? -1 : s.points();
+                if (points < 0) points = Rec.store(a).info(id).points;
+                if (s != null) l = s.lastFix();
+            }
+            JSONObject o = new JSONObject();
+            o.put("recording", id != null);
+            o.put("id", n(id));
+            o.put("startedAt", n(id == null ? null : Long.parseLong(id)));
+            o.put("points", points);
+            o.put("lastFix", l == null ? JSONObject.NULL : new JSONObject()
+                    .put("t", l.getTime()).put("lat", l.getLatitude()).put("lon", l.getLongitude())
+                    .put("alt", n(l.hasAltitude() ? l.getAltitude() : null))
+                    .put("speed", n(l.hasSpeed() ? (double) l.getSpeed() : null))
+                    .put("acc", n(l.hasAccuracy() ? (double) l.getAccuracy() : null)));
+            SensorManager sm = a.getSystemService(SensorManager.class);
+            o.put("baro", sm != null && sm.getDefaultSensor(Sensor.TYPE_PRESSURE) != null);
+            o.put("perm", new JSONObject().put("location", Rec.fine(a)).put("notify", Rec.notifyOk(a))
+                    .put("battery", Rec.unrestricted(a)));
+            o.put("gps", Rec.gpsOn(a));
+            boolean auto = Rec.auto(a);
+            int st = s != null ? s.autoState() : id != null ? Auto.OPNEMEN : Auto.WACHT;
+            o.put("auto", new JSONObject().put("on", auto)
+                    .put("state", id == null && !auto ? "uit" : s == null ? "stil" : st == Auto.PAUZE ? "pauze" : id != null ? "opnemen" : "wacht")
+                    .put("since", s == null ? JSONObject.NULL : (Object) s.autoSince())
+                    .put("rest", auto && id == null && Rec.rest(a) > System.currentTimeMillis() ? (Object) Rec.rest(a) : JSONObject.NULL)
+                    .put("day", n(Rec.day(a)))
+                    .put("sensor", sm != null && sm.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION) != null));
+            o.put("navigating", Rec.navigating);
+            o.put("voice", Speak.get(a).voice());
+            o.put("version", BuildInfo.VERSION);
+            return o.toString();
+        } catch (JSONException | IOException | RuntimeException e) {
+            Log.w(Rec.TAG, "state", e);
+            return "{}";
+        }
+    }
+
+    @JavascriptInterface public String start() {
+        if (!a.pageOk) return FAIL;
+        String reason = Rec.start(a);
+        if ("permission".equals(reason)) a.runOnUiThread(a::requestStart);
+        if (reason == null) {
+            a.runOnUiThread(a::askNotificationsOnce);
+            return OK;
+        }
+        return "{\"ok\":false,\"reason\":\"" + reason + "\"}";
+    }
+
+    @JavascriptInterface public String stop() {
+        if (!a.pageOk) return FAIL;
+        Rec.stop(a);
+        return OK;
+    }
+
+    @JavascriptInterface public String listTracks() {
+        if (!a.pageOk) return "[]";
+        JSONArray out = new JSONArray();
+        try {
+            for (TrackStore.Info i : Rec.store(a).list()) {
+                out.put(new JSONObject().put("id", i.id).put("startedAt", i.startedAt).put("endedAt", i.endedAt)
+                        .put("points", i.points).put("bytes", i.bytes));
+            }
+        } catch (JSONException | RuntimeException e) {
+            Log.w(Rec.TAG, "listTracks", e);
+        }
+        return out.toString();
+    }
+
+    @JavascriptInterface public String readTrack(String id, double fromByte) {
+        String clean = TrackStore.cleanId(id);
+        if (!a.pageOk || clean == null) return "";
+        try {
+            return Rec.store(a).read(clean, (long) fromByte);
+        } catch (IOException | RuntimeException e) {
+            Log.w(Rec.TAG, "readTrack", e);
+            return "";
+        }
+    }
+
+    @JavascriptInterface public String deleteTrack(String id) {
+        String clean = TrackStore.cleanId(id);
+        if (!a.pageOk || clean == null) return FAIL;
+        if (clean.equals(Rec.activeId(a))) return "{\"ok\":false,\"reason\":\"recording\"}";
+        boolean ok = Rec.store(a).delete(clean);
+        Rec.changed();
+        return ok ? OK : FAIL;
+    }
+
+    @JavascriptInterface public String share(String filename, String mime, String text) {
+        return a.pageOk && a.share(filename, mime, text) ? OK : FAIL;
+    }
+
+    @JavascriptInterface public String openSettings(String what) {
+        if (!a.pageOk) return FAIL;
+        a.runOnUiThread(() -> a.openSettings(what));
+        return OK;
+    }
+
+    @JavascriptInterface public String keepScreenOn(boolean on) {
+        if (!a.pageOk) return FAIL;
+        a.runOnUiThread(() -> a.keepScreenOn(on));
+        return OK;
+    }
+
+    // ------------------------------------------------------------------ automatisch opnemen
+
+    @JavascriptInterface public String auto(boolean on) {
+        if (!a.pageOk) return FAIL;
+        String reason = Rec.setAuto(a, on);
+        if ("permission".equals(reason)) a.runOnUiThread(a::requestAuto);
+        else if (reason == null && on) a.runOnUiThread(a::askNotificationsOnce);
+        return result(reason);
+    }
+
+    /** De laatste dag die vanzelf klaar was weer openen. reason: gone | permission | gps_off | service. */
+    @JavascriptInterface public String goOn() {
+        return a.pageOk ? result(Rec.goOn(a)) : FAIL;
+    }
+
+    // ------------------------------------------------------------------ navigeren
+
+    private static String result(String reason) {
+        return reason == null ? OK : "{\"ok\":false,\"reason\":\"" + reason + "\"}";
+    }
+
+    /** Zegt de tekst in het Nederlands; een nieuwe vervangt de vorige. reason: voice (geen Nederlandse stem) | tts | empty. */
+    @JavascriptInterface public String say(String text) {
+        return a.pageOk ? result(Speak.get(a).say(text)) : FAIL;
+    }
+
+    /** JSON zoals bij navigator.vibrate: 200 of [200,100,200] (aan, uit, aan). */
+    @JavascriptInterface public String vibrate(String pattern) {
+        if (!a.pageOk || pattern == null) return FAIL;
+        try {
+            JSONArray p = new JSONArray(pattern.trim().startsWith("[") ? pattern : "[" + pattern + "]");
+            long[] ms = new long[Math.min(p.length(), 40)];
+            for (int i = 0; i < ms.length; i++) ms[i] = p.getLong(i);
+            return Speak.vibrate(a, ms) ? OK : FAIL;
+        } catch (JSONException e) {
+            return FAIL;
+        }
+    }
+
+    /** Aan: elke seconde window.onFirnFix, ook met het scherm uit. Start zo nodig de opname. */
+    @JavascriptInterface public String navigate(boolean on) {
+        if (!a.pageOk) return FAIL;
+        String reason = on && Rec.activeId(a) == null ? Rec.start(a) : null;
+        if ("permission".equals(reason)) a.runOnUiThread(a::requestStart);
+        if (reason != null) return result(reason);
+        if (on) Speak.get(a).warm();
+        else Speak.get(a).stop();
+        Rec.navigate(on);
+        a.runOnUiThread(a::navigating);
+        return OK;
+    }
+
+    // ------------------------------------------------------------------ liftstatus vaker
+
+    /** Openbare liftpagina ophalen (lijst in Bron). Daarna window.onFirnPage({key,ok,status}); de tekst staat dan op /bron/<key>. reason: key | wacht. */
+    @JavascriptInterface public String page(String key) {
+        if (!a.pageOk) return FAIL;
+        return result(Bron.start(key, BuildInfo.VERSION, android.os.SystemClock.elapsedRealtime(), (k, ok, status) -> a.runOnUiThread(() -> a.fetched(k, ok, status))));
+    }
+
+    @JavascriptInterface public String device() {
+        if (!a.pageOk) return "{}";
+        try {
+            return device.json();
+        } catch (JSONException | RuntimeException e) {
+            Log.w(Rec.TAG, "device", e);
+            return "{}";
+        }
+    }
+
+    @JavascriptInterface public String deviceTest(boolean on) {
+        if (!a.pageOk) return FAIL;
+        a.runOnUiThread(() -> device.set(on));
+        return OK;
+    }
+}

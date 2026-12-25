@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FAFAFA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0A0A" media="(prefers-color-scheme: dark)">
+<meta name="referrer" content="no-referrer">
+<title>Firn</title>
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="delen.css">
+<link rel="modulepreload" href="js/map.js">
+<link rel="modulepreload" href="vendor/maplibre-gl.mjs">
+<link rel="preload" as="font" type="font/ttf" href="vendor/fonts/space_grotesk_bold.ttf" crossorigin>
+</head>
+<body>
+<div id="map" aria-label="Skikaart"></div>
+<main id="view"></main>
+<div id="sheet" hidden></div>
+<nav id="nav" aria-label="Schermen"></nav>
+<div id="modal" hidden></div>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

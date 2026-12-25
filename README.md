@@ -25,6 +25,8 @@ Download de nieuwste APK bij [Releases](../../releases) en open hem op je telefo
 
 Je sporen blijven op je telefoon. Firn stuurt ze nergens heen.
 
+**Bijwerken:** de app vraagt GitHub hooguit één keer per dag (alleen als hij open is) of er een nieuwe versie is. Daarbij gaat niets over jou of je telefoon mee, alleen de versie van Firn. GitHub ziet wel je IP-adres, zoals elke website. Zelf kijken kan via de i-knop, onderaan bij **Zoek update**. Downloaden gebeurt pas na je tik en Android vraagt zelf om bevestiging.
+
 ## Let op
 
 Firn is een hulpmiddel, geen veiligheidsuitrusting. Kaart, liftstatus, route, steilheid en lawine-informatie kunnen verouderd of fout zijn. **Borden, afsluitingen en personeel ter plekke gaan altijd voor.** Gebruik op eigen risico, zonder garantie.

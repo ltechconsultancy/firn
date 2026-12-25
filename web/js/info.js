@@ -3,6 +3,7 @@ import { I } from './ui.js';
 import * as native from './native.js';
 import { go } from './app.js';
 import * as K from './klap.js';
+import * as update from './update.js';
 const line = (c, dash) => `<svg class="swatch" viewBox="0 0 44 18"><path d="M3 9h38" stroke="${c}" stroke-width="${dash ? 4 : 7}" ${dash ? 'stroke-dasharray="7 5"' : ''}/></svg>`;
 const lift = c => `<svg class="swatch" viewBox="0 0 44 18"><path d="M3 9h38M9 4v10M22 4v10M35 4v10" stroke="${c}" stroke-width="2.4"/></svg>`;
 const shut = `<span class="swatch" style="display:flex;justify-content:center"><svg width="18" height="18" viewBox="0 0 18 18"><rect x="1" y="1" width="16" height="16" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><path d="M5 5l8 8M13 5l-8 8" stroke="var(--ink)" stroke-width="2.6"/></svg></span>`;
@@ -24,6 +25,8 @@ export function show(el) {
     <p style="margin-top:8px"><b>Hoogtemodel:</b> Mapterhorn, met BEV, Land Salzburg en anderen (CC BY 4.0)</p>
     <p style="margin-top:8px"><b>Kaartsoftware:</b> MapLibre GL JS (BSD)</p>`)}
   <button class="btn choice" data-act="toestel"><span>Toestelcheck<span class="small">Wat werkt er op dit toestel?</span></span>${I.next}</button>
-  <p class="small">Firn ${native.state().version || '0.3.1'}. Privé, zonder account. Je sporen blijven op deze telefoon.</p></div>`;
+  ${update.slot()}
+  <p class="small">Firn ${native.state().version || '0.3.2'}. Privé, zonder account. Je sporen blijven op deze telefoon.</p></div>`;
+  update.sync();
 }
 export const acts = { back: () => history.length > 1 ? history.back() : go('kaart'), toestel: () => go('toestel') };

@@ -29,9 +29,9 @@ export async function loadBase() {
 /** Zet de bewaarde status op de kaartstukken. st alleen als hij van vandaag is; oude status kleurt de kaart nooit. */
 export function applyStatus() {
   D.status = live.statusMap(D.link, D.runs, D.lifts);
-  let changed = false;
+  let changed = false; const now = Date.now();
   for (const f of [...D.runs, ...D.lifts]) {
-    const s = D.status[f.properties.id], v = s && live.fresh(s.t) ? (s.s === 'open' ? 'open' : s.s === 'unknown' ? '' : 'shut') : '';
+    const s = D.status[f.properties.id], v = s && live.fresh(s.t, now, f.properties.a) ? (s.s === 'open' ? 'open' : s.s === 'unknown' ? '' : 'shut') : '';
     if ((f.properties.st || '') !== v) { f.properties.st = v; changed = true; }
   }
   return changed;

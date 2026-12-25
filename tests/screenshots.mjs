@@ -1,4 +1,5 @@
 // Schermafbeeldingen zoals op de Xiaomi 15T (394x853 op 3.25 = 1280x2772), licht en donker. Gebruik: node tests/screenshots.mjs [licht|donker] [naam,naam]
+import fs from 'node:fs';
 import path from 'node:path';
 import { launch, open, ready, shot, tracks, BARO, NOW, NOON } from './lib/app.mjs';
 import { ROOT } from './lib/env.mjs';
@@ -24,15 +25,18 @@ const choose = async p => { const [c] = await Promise.all([p.waitForEvent('filec
 const later = { native: { tracks: [T.today, ...T.old], recording: null }, now: NOW + 6.5 * 3600e3 }, mh = '#terug/' + T.old[0].id + '/', td = '#terug/' + T.today.id + '/';
 // navigatie: route naar een lift of piste, en daarna stil op een punt van de rit
 const PEN = { geo: { latitude: 47.1705, longitude: 11.8006, accuracy: 5 }, native: { tracks: [], recording: null }, ls: cam(11.803, 47.1655, 13) };
-const bring = async (p, k, n) => { await p.waitForFunction(() => /tatus/.test(document.querySelector('.low').textContent)); await item(p, k, n); await p.waitForTimeout(900); await p.click('#sheet [data-do=here]'); await p.waitForSelector('.nv-start, .nv-why', { timeout: 30000 }); await p.waitForTimeout(1200); };
+const bring = async (p, k, n) => { await p.waitForFunction(() => /stand \d|dicht/.test(document.querySelector('.low').textContent)); await item(p, k, n); await p.waitForTimeout(900); await p.click('#sheet [data-do=here]'); await p.waitForSelector('.nv-start, .nv-why', { timeout: 30000 }); await p.waitForTimeout(1200); };
 const go = async (p, n, pick, now = NOW) => { await bring(p, 'lifts', n); await p.click('.nv-start'); await p.waitForSelector('.nv-top'); const r = await p.evaluate("import('/js/nav.js').then(n => n._s.r)"), F = ride(r, now, { noise: 3 }), i = pick(r, F); await p.evaluate(async F => { const n = await import('/js/nav.js'); for (const f of F) window.onFirnFix(f); n._s.seen = Date.now(); n._s.free = false; await new Promise(r => setTimeout(r, 1500)); await n.act({ dataset: { do: 'follow' } }); await new Promise(r => setTimeout(r, 1500)); }, F.slice(0, i + 1)); return { r, F, i }; };
 const before = (type, m) => (r, F) => { const k = r.steps.findIndex((s, i) => i && s.type === type && r.steps[i - 1].type === (type === 'lift' ? 'run' : 'run') && (type === 'lift' || s.turn === 'links' || s.turn === 'rechts')), j = F.findIndex(f => f.step === r.steps[k].i); let d = 0, i = j; while (i > 0 && d < m) { i--; d += F[i].speed; } return i; };
+// 's avonds: LiftRadar met zijn laatste stand van 13:40
+const mid = u => { const m = /json\/at\/(.+?)(\.details)?\.json$/.exec(u); if (!m) return null; const j = JSON.parse(fs.readFileSync(path.join(ROOT, `tests/live/${m[2] ? 'lrd' : 'lr'}_${m[1]}.json`))); j.fetched_at = '2026-12-25T13:40:00+01:00'; return JSON.stringify(j); };
+const avond = { now: Date.parse('2026-12-25T21:15:00+01:00'), net: mid, bars: 'knoppen', ls: cam(11.803, 47.168, 13.2) }, dicht = p => p.waitForFunction(() => /Liften dicht/.test(document.querySelector('.low').textContent));
 const hut = +rows[rows.findIndex((r, i) => +r[0] > +rows[0][0] + 2 * 3600e3 && [0, 300, 700, 1100, 1500].every(k => +rows[i + k]?.[5] < 0.6) && +rows[i + 1500][0] - +r[0] < 1600e3)][0]; // de lunch
 const late = { native: { tracks: [T.today, ...T.old], recording: null }, now: NOW + 8 * 3600e3 };
 const L = [
   ['01-kaart', { ls: cam(11.803, 47.1655, 13) }, async p => quiet(p)],
   ['02-kaart-hele-dal', {}, async p => quiet(p)],
-  ['03-kaart-piste', { ls: cam(11.803, 47.1655, 13) }, async p => { await p.waitForFunction(() => /Status/.test(document.querySelector('.low').textContent)); await item(p, 'runs', 'Harakiri'); await p.waitForTimeout(1200); await quiet(p); }],
+  ['03-kaart-piste', { ls: cam(11.803, 47.1655, 13) }, async p => { await p.waitForFunction(() => /stand \d/.test(document.querySelector('.low').textContent)); await item(p, 'runs', 'Harakiri'); await p.waitForTimeout(1200); await quiet(p); }],
   ['04-kaart-lift-dicht', { ls: cam(11.67, 47.07, 13) }, async p => { await item(p, 'lifts', 'Schlegeis'); await p.waitForTimeout(1200); await quiet(p); }],
   ['05-kaart-3d', { ls: cam(11.8, 47.168, 12.6) }, async p => { await p.click('[data-act=d3]'); await p.waitForTimeout(3500); await quiet(p); }],
   ['06-kaart-tijdens-opname', { native: busy, now: skiing, ls: cam(11.8, 47.168, 12.7) }, async p => { await p.waitForSelector('.me', { timeout: 30000 }); await p.waitForFunction("import('/js/app.js').then(x => x._map().getSource('track'))"); await p.waitForTimeout(2500); }],
@@ -50,7 +54,7 @@ const L = [
   ['17-toestelcheck', { hash: '#toestel' }, async p => p.waitForSelector('[data-row=Gps][data-st=ok]')],
   ['18-toestelcheck-met-barometer', { hash: '#toestel', native: { ...idle, device: BARO } }, async p => p.waitForSelector('[data-row=Barometer][data-st=ok]')],
   ['19-legenda-bronnen', { hash: '#info' }, async p => p.waitForSelector('h1')],
-  ['20-geen-internet-oude-status', { ls: cam(11.803, 47.1655, 13) }, async (p, s) => { await p.waitForFunction(() => /Status 09:4/.test(document.querySelector('.low').textContent)); await s.ctx.setOffline(true); await p.evaluate(() => { window.__shift(22 * 3600e3); document.dispatchEvent(new Event('visibilitychange')); }); await item(p, 'runs', 'Harakiri'); await p.waitForTimeout(1500); await quiet(p); }],
+  ['20-geen-internet-oude-status', { ls: cam(11.803, 47.1655, 13) }, async (p, s) => { await p.waitForFunction(() => /stand 09:4/.test(document.querySelector('.low').textContent)); await s.ctx.setOffline(true); await p.evaluate(() => { window.__shift(22 * 3600e3); document.dispatchEvent(new Event('visibilitychange')); }); await item(p, 'runs', 'Harakiri'); await p.waitForTimeout(1500); await quiet(p); }],
   // 60 tot 66: automatisch opnemen. 62, 64 en 66 met de balk met drie knoppen
   ['60-automatisch-uit', { hash: '#opnemen' }, async p => p.waitForSelector('.auto')],
   ['61-automatisch-wacht', { hash: '#opnemen', native: { ...idle, auto: { on: true } } }, async p => p.waitForSelector('.auto')],
@@ -101,7 +105,7 @@ const L = [
   ['54-welke-bedoel-je', { ls: cam(11.803, 47.1705, 13.6) }, async p => { await quiet(p); for (const [x, y] of [[128, 260], [125, 380], [250, 480], [240, 460], [235, 440]]) { await p.touchscreen.tap(x, y); await p.waitForTimeout(500); if (await p.locator('[data-act=one]').count()) break; } await quiet(p); }],
   ['55-overlap-3d', { ls: cam(11.803, 47.168, 13) }, async p => { await p.click('[data-act=d3]'); await p.waitForTimeout(3500); await quiet(p); }],
   ['70-waarheen', PEN, async p => { await p.click('.side [data-act=nav]'); await p.waitForSelector('.nv-quick'); }],
-  ['71-breng-me-hierheen', PEN, async p => { await p.waitForFunction(() => /tatus/.test(document.querySelector('.low').textContent)); await item(p, 'lifts', 'Eggalmbahn'); await p.waitForTimeout(1200); await quiet(p); }],
+  ['71-breng-me-hierheen', PEN, async p => { await p.waitForFunction(() => /stand \d|dicht/.test(document.querySelector('.low').textContent)); await item(p, 'lifts', 'Eggalmbahn'); await p.waitForTimeout(1200); await quiet(p); }],
   ['72-route-resultaat', PEN, async p => { await bring(p, 'lifts', 'Eggalmbahn'); await quiet(p); }],
   ['73-route-te-zwaar', PEN, async p => { await bring(p, 'runs', 'Harakiri'); await quiet(p); }],
   ['74-naar-het-dal', PEN, async p => { await p.click('.side [data-act=nav]'); await p.click('[data-do=dal]'); await p.waitForSelector('[data-do=base]'); }],
@@ -129,13 +133,24 @@ const L = [
   ['91-schone-kaart-sneeuw', { now: NOON, bars: 'knoppen', hash: '#kaart/sneeuw', ls: { ...cam(11.86, 47.175, 10.9), kaalwist: true } }, async p => { await snow(p); await p.click('[data-sn=to][data-p="47"]'); await p.click('.side [data-kaal]'); await p.waitForTimeout(700); await quiet(p); }],
   ['92-schone-kaart-opname', { native: busy, now: skiing, bars: 'knoppen', hash: '#kaart', ls: { kaalwist: true } }, async p => { await p.waitForTimeout(3000); await p.click('.side [data-kaal]'); await p.waitForTimeout(1500); }],
   ['93-knoppen-en-kaartje-dicht', { bars: 'knoppen', ls: { ...cam(11.803, 47.168, 13.2), klap: { zijknoppen: false, kaartje: false } } }, async p => { await quiet(p); await item(p, 'lifts', '6er Knorren'); await p.waitForTimeout(1200); await quiet(p); }],
-  ['93-kaart-verversknop', { bars: 'knoppen', ls: { ...cam(11.803, 47.168, 13.2), lagen: { steep: true }, klap: { schaal: false } } }, async p => { await quiet(p); await p.waitForFunction(() => /Status/.test(document.querySelector('.low').textContent)); await p.click('[data-act=fresh]'); await p.waitForFunction(() => document.querySelector('[data-act=fresh]').getAttribute('aria-busy') === 'false'); }],
+  ['93-kaart-verversknop', { bars: 'knoppen', ls: { ...cam(11.803, 47.168, 13.2), lagen: { steep: true }, klap: { schaal: false } } }, async p => { await quiet(p); await p.waitForFunction(() => /stand \d/.test(document.querySelector('.low').textContent)); await p.click('[data-act=fresh]'); await p.waitForFunction(() => document.querySelector('[data-act=fresh]').getAttribute('aria-busy') === 'false'); }],
   ['94-navigatie-dicht', { ...PEN, bars: 'knoppen' }, async p => { await go(p, 'Eggalmbahn', before('run', 180)); await p.click('.nv-main'); await p.click('.nv-left'); await p.waitForTimeout(1500); await quiet(p); }],
   ['94-navigatie-open', { ...PEN, bars: 'knoppen' }, async p => { await go(p, 'Eggalmbahn', before('run', 180)); await quiet(p); }],
   ['95-schone-kaart-afslag', { ...PEN, bars: 'knoppen', ls: { ...PEN.ls, kaalwist: true } }, async p => { await go(p, 'Eggalmbahn', before('run', 120)); await p.click('.nv-bar [data-kaal]'); await p.waitForTimeout(1500); await quiet(p); }],
   ['96-terugkijken-dicht', { bars: 'knoppen', hash: mh + 13, ls: { klap: { terugkijken: false } } }, async p => { await plays(p); await film(p, .55); }],
   ['96-terugkijken-open', { bars: 'knoppen', hash: mh + 13 }, async p => { await plays(p); await film(p, .55); }],
   ['97-dag-stukken-dicht', { bars: 'knoppen', hash: '#dag/' + T.old[0].id, ls: { klap: { 'dag-cijfers': false, 'dag-hoogte': false } } }, async p => { await p.waitForFunction(() => window.firnDay, null, { timeout: 90000 }); await scroll(p, 'Cijfers'); await p.waitForTimeout(800); }],
+  ['98-verversen-avond', avond, async p => { await dicht(p); await quiet(p); }],
+  ['98-verversen-net-gekeken', avond, async p => { await dicht(p); await p.click('[data-act=fresh]'); await p.waitForSelector('[data-act=fresh] .nb'); await quiet(p); }],
+  ['98-verversen-overdag', { bars: 'knoppen', ls: cam(11.803, 47.168, 13.2) }, async p => { await p.waitForFunction(() => /stand 09/.test(document.querySelector('.low').textContent)); await quiet(p); }],
+  ['99-lift-avond', avond, async p => { await dicht(p); await item(p, 'lifts', '6er Knorren'); await p.waitForTimeout(900); await quiet(p); }],
+  ['100-sneeuw-avond', { ...avond, hash: '#sneeuw' }, async p => { await p.waitForFunction(() => /Liften nagekeken/.test(document.querySelector('.head .knop').textContent)); await p.waitForTimeout(500); }],
+  ['101-route-voor-morgen', { ...avond, geo: PEN.geo, native: PEN.native }, async p => { await dicht(p); await item(p, 'lifts', 'Eggalmbahn'); await p.waitForTimeout(900); await p.click('#sheet [data-do=here]'); await p.waitForSelector('.nv-start', { timeout: 30000 }); await p.waitForTimeout(1200); await quiet(p); }],
+  ['102-kaart-2d', { bars: 'knoppen', ls: cam(11.803, 47.168, 13.2) }, quiet],
+  ['102-kaart-3d', { bars: 'knoppen', ls: cam(11.803, 47.168, 13.2) }, async p => { await p.click('[data-act=d3]'); await p.waitForTimeout(1500); await quiet(p); }],
+  ['103-plek-onnauwkeurig', { bars: 'knoppen', ls: cam(11.803, 47.168, 13.2), geo: { ...PEN.geo, accuracy: 3000 } }, async p => { await p.click('[data-act=loc]'); await p.waitForSelector('.me.vaag'); await p.waitForTimeout(1500); }],
+  ['104-lagen-boven-sneeuwkaart', { bars: 'knoppen', now: NOON, hash: '#kaart/sneeuw', ls: cam(11.86, 47.175, 10.9) }, async p => { await snow(p); await p.click('[data-act=layers]'); await p.waitForTimeout(800); await quiet(p); }],
+  ['105-navigeren-gaat-verder', { ...PEN, bars: 'knoppen', ls: { ...PEN.ls, nav: { dest: { to: { poi: { properties: { k: 'place', n: 'Finkenberg' }, geometry: { coordinates: [11.822, 47.153] } } }, label: 'Finkenberg', k: 'place', sub: '' }, at: NOW - 6e4 } } }, async p => { await p.waitForSelector('.nv-top', { timeout: 30000 }); await p.evaluate(async t => { const n = await import('/js/nav.js'), c = n._s.r.steps[0].coords[0]; window.onFirnFix({ t, lat: c[1], lon: c[0], acc: 5, speed: 0 }); }, NOW); await p.waitForTimeout(900); }],
   ['97-legenda-stukken-dicht', { bars: 'knoppen', hash: '#info', ls: { klap: { 'leg-bronnen': false } } }, async p => p.waitForTimeout(400)],
 ];
 for (const m of modes) for (const [n, o, f] of L) {

@@ -3,7 +3,7 @@
 import { $, I, esc, num, km, dur, store, toast, put, liftIcon } from './ui.js';
 import { AREAS, bare } from './names.js';
 import { D, statusTime, loadPoi } from './data.js';
-import { saved, fresh, when, hm } from './live.js';
+import { fresh, when, hm, look, opening, openText, sameDay } from './live.js';
 import * as M from './map.js';
 import * as K from './kaart.js';
 import * as native from './native.js';
@@ -128,7 +128,7 @@ const badge = d => (d.k === 'run' ? `<span class="shield ${d.c}">${esc(two(d.num
 /** Route naar een doel laten zien, vanaf je eigen plek of vanaf S.from. */
 export async function to(dest, r) {
   closeModal();
-  S.pos ||= K.place();
+  if (!S.pos && K.place()) { S.pos = K.place(); S.vague = K.vagueness(); }
   Object.assign(S, { dest, r: r || null, over: false, end: false, stuck: null, t: null });
   V.set('plan', true); // een nieuwe route begint altijd open
   mode('plan');
@@ -139,10 +139,11 @@ export async function to(dest, r) {
 /** Je plek: uit de opname, van de kaart, of één keer opvragen. null = niet gevonden. */
 async function locate() {
   const f = R.state.recording && R.state.lastFix;
+  S.vague = 0;
   if (f && Date.now() - f.t < 30e3) return [f.lon, f.lat];
-  const k = K.place(); if (k) return k;
+  const k = K.place(); if (k) { S.vague = K.vagueness(); return k; }
   if (!navigator.geolocation) return null;
-  return new Promise(ok => navigator.geolocation.getCurrentPosition(p => ok([p.coords.longitude, p.coords.latitude]), () => ok(null), { enableHighAccuracy: true, maximumAge: 15e3, timeout: 20e3 }));
+  return new Promise(ok => navigator.geolocation.getCurrentPosition(p => { S.vague = p.coords.accuracy > 150 ? p.coords.accuracy : 0; ok([p.coords.longitude, p.coords.latitude]); }, () => ok(null), { enableHighAccuracy: true, maximumAge: 15e3, timeout: 20e3 }));
 }
 /** In de lift telt de lift, anders de plek zelf. */
 const begin = ([lon, lat]) => { const s = N.snapTo(lon, lat); return s && s.on === 'lift' && !s.off ? s : [lon, lat]; };
@@ -159,7 +160,7 @@ function calc(from, dest = S.dest) {
 function plan(r) {
   const from = S.from ? S.from.to : S.pos && begin(S.pos);
   S.r = r || (from ? calc(from) : null);
-  if (S.pos) K.setMe(...S.pos);
+  if (S.pos) K.setMe(...S.pos, false, S.vague || 0);
   paint(); fitRoute(); draw();
 }
 function paint() { if (S.mode) M.navRoute(map, S.r?.ok ? S.r : null, S.t?.step || 0); }
@@ -173,10 +174,11 @@ function fitRoute(l = S.r?.ok ? S.r.steps : []) {
 
 // ---------- sluitingstijd ----------
 /** Laatste tijd (ms) waarop de liften van een gebied vandaag draaien, volgens LiftRadar. Onbekend = null, dan zeggen we er niets over. */
-function closing(area) {
-  const d = saved('lr_' + AREAS[area]?.lr)?.data, h = d?.hours?.[1];
-  if (!h || !/^\d\d:\d\d$/.test(h) || !d.t || Date.now() - d.t > 3 * 864e5) return null;
-  return new Date().setHours(+h.slice(0, 2), +h.slice(3), 0, 0);
+const closing = area => (AREAS[area] ? opening(area).tot : null);
+/** Draaien de liften op deze route nu volgens de gewone openingstijden niet? -> opening() van dat gebied, of null. */
+function resting(r) {
+  for (const s of r.steps) if (s.type === 'lift') { const a = D.byId[s.id]?.properties.a, o = a && opening(a); if (o && o.s !== 'open') return o; }
+  return null;
 }
 /** Eerste lift op de route die krap of te laat is: { s stap, at aankomst, end sluit, late } */
 function tight(r, from = 0, done = 0) {
@@ -188,13 +190,15 @@ function tight(r, from = 0, done = 0) {
   }
   return null;
 }
-const tightText = k => (k.late ? `Je bent rond ${hm(k.at)} bij ${k.s.label}. De liften sluiten daar uiterlijk om ${hm(k.end)}.` : `Krap: rond ${hm(k.at)} bij ${k.s.label}, en de liften sluiten daar uiterlijk om ${hm(k.end)}.`);
+const tightText = k => (k.late && k.end < Date.now() ? `De liften bij ${k.s.label} zijn al dicht, uiterlijk sinds ${hm(k.end)}.` : k.late ? `Je bent rond ${hm(k.at)} bij ${k.s.label}. De liften sluiten daar uiterlijk om ${hm(k.end)}.` : `Krap: rond ${hm(k.at)} bij ${k.s.label}, en de liften sluiten daar uiterlijk om ${hm(k.end)}.`);
 
 // ---------- resultaat ----------
 const WALK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 9v6l-4 6 M12 15l4 6 M7 13l5-4 5 3"/><circle cx="12" cy="4.500" r="2"/></svg>';
 const stepBadge = s => (s.type === 'run' ? `<span class="shield ${s.c}">${esc(two(s.num)) || I.peak}</span>` : `<span class="shield lift">${s.type === 'lift' ? liftIcon(s.t) : WALK}</span>`);
 const two = n => n.replace(/;\s*/g, '/');
 /** Naam naast het bordje: zonder nummer, en 'Piste 67;66' als 'Piste 67 en 66'. */
+/** Lange Duitse namen breken netjes af: Hasenmulden-abfahrt, niet midden in een lettergreep. */
+const soft = n => esc(n).replace(/(\p{L}{5,})(abfahrt|sesselbahn|bahn|lift|piste|express)/gu, '$1&shy;$2');
 const nameOf = s => (s.type === 'walk' ? 'Stukje lopen' : bare(s.label, s.num).replace(/;\s*/g, ' en '));
 const colorOf = c => (c === 'route' ? 'skiroute' : c);
 const short = m => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${num(m / 1000, 1)} km`);
@@ -206,12 +210,16 @@ function stepRow(s) {
   return `<button class="item" data-act="nav" data-do="look" data-i="${s.i}">${stepBadge(s)}<span class="g"><b>${esc(nameOf(s))}</b><span class="small">${sub}${u}</span></span><span class="nv-min">${dur(Math.max(60, s.s))}</span></button>`;
 }
 function statusLine(r) {
-  const ar = [...new Set(r.steps.map(s => D.byId[s.ids[0]]?.properties.a).filter(Boolean))], t = ar.map(statusTime).filter(Boolean), at = t.length ? Math.min(...t) : null, ok = at && fresh(at), n = r.unknown.length;
-  if (!ok) return `${I.warn}<span>Geen liftstatus van vandaag. Kijk of alles open is.</span>`;
-  return `${I.time}<span>Status van ${when(at)}. ${n ? `Onbekend: ${n > 2 ? n + ' stukken' : r.unknown.map(esc).join(' en ')}.` : 'Alles op deze route is open.'}</span>`;
+  const ar = [...new Set(r.steps.map(s => D.byId[s.ids[0]]?.properties.a).filter(Boolean))], t = ar.map(statusTime).filter(Boolean), at = t.length ? Math.min(...t) : null, zs = ar.map(a => look(a)).filter(z => z.at), seen = zs.length && Math.min(...zs.map(z => z.at)), n = r.unknown.length;
+  const o = resting(r), ok = at && ar.every(a => fresh(statusTime(a), Date.now(), a));
+  if (o) return `${I.time}<span>De liften ${o.s === 'dicht' ? 'zijn nu dicht' : 'draaien nog niet'}${o.next ? `. Weer open ${openText(o)}` : ''}. Wat er dan open is, staat er nog niet bij.</span>`;
+  if (!ok) return `${I.warn}<span>${ar.some(a => opening(a).s === 'dicht') ? 'De liften zijn dicht. Kijk of de piste nog open is.' : `Geen verse liftstatus${at ? `, de laatste is van ${when(at)}` : ''}. Kijk of alles open is.`}</span>`;
+  return `${I.time}<span>Status nagekeken ${when(seen)}, stand ${when(Math.min(...zs.map(z => z.stand)))}. ${n ? `Onbekend: ${n > 2 ? n + ' stukken' : r.unknown.map(esc).join(' en ')}.` : 'Alles op deze route is open.'}</span>`;
 }
+const vagueText = () => `Je plek klopt nog niet precies, je kunt ${km(Math.round(S.vague / 50) * 50)} verderop zijn. Kies anders zelf een beginpunt.`;
 function notes(r) {
-  const o = [], k = tight(r);
+  const o = [], k = !resting(r) && tight(r);
+  if (S.vague && !S.from) o.push(vagueText());
   if (r.harder.length) o.push(`Zwaarder dan je niveau: ${r.harder.map(h => `${esc(h.label)}, ${short(h.m)} ${colorOf(h.c)}`).join('; ')}.`);
   if (k) o.push(tightText(k));
   if (r.start?.walk > 40) o.push(`Je staat ${short(r.start.walk)} naast de piste. Ga eerst terug naar de piste.`);
@@ -234,7 +242,7 @@ function planHtml() {
   if (!r.steps.length) return `${head}<p style="padding:14px 0 6px">Je bent er al.</p>`;
   const h = r.hardest;
   return `${head}<div class="nv-body">${seg()}
-    <div class="nums c3 nv-nums">${[[dur(r.s), 'aankomst ' + hm(Date.now() + r.s * 1000)], [km(r.m), 'skiën'], [r.lifts, r.lifts === 1 ? 'lift' : 'liften']].map(([v, l]) => `<div class="num"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+    <div class="nums c3 nv-nums">${[[dur(r.s), resting(r) ? 'onderweg' : 'aankomst ' + hm(Date.now() + r.s * 1000)], [km(r.m), 'skiën'], [r.lifts, r.lifts === 1 ? 'lift' : 'liften']].map(([v, l]) => `<div class="num"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
     ${h ? `<div class="nv-hard"><span class="shield ${h.c}">${esc(two(h.num)) || I.peak}</span><span>Zwaarste stuk: ${colorOf(h.c)}, ${short(h.m)}, tot ${num(h.steep)} %</span></div>` : ''}
     ${notes(r)}<p class="nv-note soft">${statusLine(r)}</p>
     <div class="list">${r.steps.map(stepRow).join('')}</div>
@@ -246,15 +254,18 @@ function planHtml() {
 const A = d => `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="6.500" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true">${d}</svg>`;
 const ARROW = { rechtdoor: A('<path d="M24 45V9 M9 23L24 8l15 15"/>'), rechts: A('<path d="M11 45V21h27 M26 7l14 14-14 14"/>'), links: A('<path d="M37 45V21H10 M22 7L8 21l14 14"/>'), omkeren: A('<path d="M37 45V12H14v26 M3 26l11 12 11-12"/>') };
 const TURN = { rechtdoor: 'Rechtdoor naar', rechts: 'Rechts naar', links: 'Links naar', omkeren: 'Omkeren naar' };
-function start() {
+/** Waar je heen ging, voor als Android de app sluit. at = laatste teken van leven. */
+const trip = () => { S.kept = Date.now(); store.set('nav', { dest: S.dest, at: S.kept, over: S.over, tight: S.tightSaid, shut: S.shutSaid }); };
+/** o: de bewaarde rit bij vanzelf verdergaan. Dan niet alles opnieuw voorlezen. */
+function start(o) {
   if (S.from) { // vanaf een andere plek bekeken: starten kan pas als je daar bent
     const p = S.pos || K.place(), c = S.r.steps[0].coords[0];
     if (!p || Math.hypot((p[0] - c[0]) * 75700, (p[1] - c[1]) * 111195) > 300) return toast(`Starten kan als je bij ${S.from.label} bent. Of kies Vanaf mijn plek.`);
   }
   const g = feed(true);
   if (g.ok === false) { feed(false); return toast({ permission: 'Geef Firn eerst toestemming voor je plek, en tik dan weer op Start.', gps_off: 'Zet eerst de locatie van je telefoon aan.', storage: 'De opslag van je telefoon is vol.' }[g.reason] || 'Navigeren kan nu niet starten. Kijk bij Opnemen wat er mist.'); }
-  Object.assign(S, { from: null, t: null, end: false, stuck: null, free: false, seen: Date.now(), tried: 0, sig: sigOf(S.r), shutSaid: '', tightSaid: null, tightAt: 0, note: null });
-  store.set('nav', { dest: S.dest, at: Date.now() });
+  Object.assign(S, { from: null, t: null, end: false, stuck: null, free: false, seen: Date.now(), tried: 0, sig: sigOf(S.r), shutSaid: o?.shut || '', tightSaid: o?.tight || null, tightAt: 0, note: null, hush: !!o });
+  trip();
   mode('go');
   paint();
   if (S.pos) camera(true);
@@ -264,9 +275,11 @@ const sigOf = r => r.steps.map(s => s.id || s.type).join();
 export function fix(f) {
   if (S.mode !== 'go' || S.end || f?.lat == null) return;
   S.pos = [f.lon, f.lat]; S.f = f; S.seen = Date.now();
-  if (!document.hidden) K.setMe(f.lon, f.lat);
+  if (!document.hidden) K.setMe(f.lon, f.lat, false, f.acc || 0);
+  if (Date.now() - S.kept > 30e3) trip();
   const was = S.t?.step;
   let t = S.t = N.track(S.r, f), pre = '';
+  if (S.hush && t.cue) { S.hush = false; if (t.cue === 'start') t.say = null; } // die zin hoorde je al
   if (S.stuck && !t.off && !t.weak) S.stuck = null; // zelf weer op de route
   if (t.weak) return draw();
   const shut = S.r.steps.slice(t.step + 1).find(s => s.ids.length && s.ids.some(i => D.byId[i]?.properties.st === 'shut'));
@@ -336,17 +349,17 @@ function goHtml() {
   // op de schone kaart komt de smalle balk vanzelf terug als je hem nodig hebt
   const soon = !t || S.stuck || S.end || quietGps || (t.now.type === 'lift' ? inLift(t) <= 1 : t.toNext < NEAR);
   return `<div class="nv-top ${big ? '' : 'mini'} ${S.end ? 'end' : ''} ${soon ? 'nu' : ''}" ${S.end ? '' : `data-klap="nav" ${S.stuck ? '' : 'data-veeg'} role="button" tabindex="0" aria-expanded="${big}" aria-label="Aanwijzing groter of kleiner"`} aria-live="off">
-      <div class="nv-main"><span class="nv-ico">${ico}</span><div class="nv-d ${S.end ? 'txt' : ''}"><b>${v}</b><i>${u}</i></div>${big ? '' : `<div class="nv-mini">${t?.next?.type === 'lift' ? '' : shield}<b>${esc(name)}</b></div>`}${S.end || clean ? '' : V.arrow(big, true)}</div>
-      ${big ? `<div class="nv-to">${lead ? `<span>${lead}</span>` : ''}<div>${shield}<b class="${name.length > 34 ? 'long' : ''}">${esc(name)}</b></div></div>${after}` : ''}
+      <div class="nv-main"><span class="nv-ico">${ico}</span><div class="nv-d ${S.end ? 'txt' : ''}"><b>${v}</b><i>${u}</i></div>${big ? '' : `<div class="nv-mini">${t?.next?.type === 'lift' ? '' : shield}<b>${soft(name)}</b></div>`}${S.end || clean ? '' : V.arrow(big, true)}</div>
+      ${big ? `<div class="nv-to">${lead ? `<span>${lead}</span>` : ''}<div>${shield}<b class="${name.length > 34 ? 'long' : ''}">${soft(name)}</b></div></div>${after}` : ''}
       ${S.stuck && !S.end ? alts(S.stuck.alts) : ''}
     </div>
     <div class="nv-low"><div class="nv-mid"><div class="nv-tags">${tag}</div><div class="nv-rt">${S.free ? `<button class="btn nv-re" data-act="nav" data-do="follow">${I.loc}Naar mij</button>` : ''}<span class="osm">${V.source(map)}</span></div></div>
     <div class="nv-bot" ${S.end ? '' : 'data-veeg'}>${S.end ? `<div class="nv-fin"><button class="btn big pri" data-act="nav" data-do="close">${I.check}Klaar</button><button class="btn big" data-act="nav" data-do="more">Verder naar...</button></div>`
       : `${V.grip('nav-balk', low, `<b>${dur(Math.max(60, left))}</b><b>${km(m)}</b><b><small>aankomst</small> ${hm(Date.now() + left * 1000)}</b>`, false, 'nv-left')}${!low ? '' : `
-      <div class="nv-bar">${b('say', sound.say ? SPK : SPKX, sound.say ? 'Stem aan' : 'Stem uit', sound.say)}${b('buzz', BUZ, sound.buzz ? 'Trillen aan' : 'Trillen uit', sound.buzz)}${b('steps', LIST, 'Stappen')}<button data-kaal="1" aria-label="Schone kaart, verberg alle knoppen">${V.HIDE}<span>Schoon</span></button>${b('ask', I.x, 'Stop')}</div>`}`}</div></div>`;
+      <div class="nv-bar">${b('say', sound.say ? SPK : SPKX, sound.say ? 'Stem aan' : 'Stem uit', sound.say)}${b('buzz', sound.buzz ? BUZ : BUZX, sound.buzz ? 'Trillen aan' : 'Trillen uit', sound.buzz)}${b('steps', LIST, 'Stappen')}<button data-kaal="1" aria-label="Schone kaart, verberg alle knoppen">${V.HIDE}<span>Schoon</span></button>${b('ask', I.x, 'Stop')}</div>`}`}</div></div>`;
 }
 const P = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true">${d}</svg>`;
-const DAL = P('<path d="M12 3v13 M6 10.500l6 6 6-6 M4 21h16"/>'), SPK = P('<path d="M3 9h4l5-5v16l-5-5H3z M16 8.500c2 2 2 5 0 7 M19 5.500c3.500 3.500 3.500 9.500 0 13"/>'), SPKX = P('<path d="M3 9h4l5-5v16l-5-5H3z M16 9l6 6 M22 9l-6 6"/>'), BUZ = P('<path d="M8 4h8v16H8z M4 8v8 M20 8v8 M1 10v4 M23 10v4"/>'), LIST = P('<path d="M9 6h12 M9 12h12 M9 18h12 M3.500 6h.1 M3.500 12h.1 M3.500 18h.1"/>');
+const DAL = P('<path d="M12 3v13 M6 10.500l6 6 6-6 M4 21h16"/>'), SPK = P('<path d="M3 9h4l5-5v16l-5-5H3z M16 8.500c2 2 2 5 0 7 M19 5.500c3.500 3.500 3.500 9.500 0 13"/>'), SPKX = P('<path d="M3 9h4l5-5v16l-5-5H3z M16 9l6 6 M22 9l-6 6"/>'), BUZ = P('<path d="M8 4h8v16H8z M4 8v8 M20 8v8 M1 10v4 M23 10v4"/>'), BUZX = P('<path d="M8 4h8v16H8z M3 21L21 3"/>'), LIST = P('<path d="M9 6h12 M9 12h12 M9 18h12 M3.500 6h.1 M3.500 12h.1 M3.500 18h.1"/>');
 export function draw() {
   if (!S.mode || !box?.isConnected || document.hidden || press && Date.now() - press < 1500) return;
   if (S.mode === 'go') { put(box, goHtml()); return; }
@@ -357,9 +370,12 @@ export function draw() {
 export function statusChanged() { if (S.mode === 'plan' && !S.wait && S.r) { const from = S.from ? S.from.to : S.pos && begin(S.pos); if (from) { S.r = calc(from); paint(); draw(); } } }
 
 // ---------- snelknoppen ----------
+/** Sta je niet bij een piste of lift (bijvoorbeeld thuis), dan ligt het niet aan het niveau. */
+const away = p => { const r = N.route({ ...opts(begin(p)), to: { poi: D.poi[0] } }); return r.reason === 'off_piste' && /^Je bent te ver/.test(r.text) ? 'Je bent niet bij een piste of lift. Zoek een doel en kies zelf een beginpunt.' : ''; };
 async function near(k) { // hemelsbreed de dichtste zes, en daarvan de snelste over de piste
   const p = S.pos = await locate();
   if (!p) return toast('Je plek is niet gevonden.');
+  if (away(p)) return toast(away(p));
   const l = D.poi.filter(f => f.properties.k === k).map(f => [Math.hypot((f.geometry.coordinates[0] - p[0]) * 75700, (f.geometry.coordinates[1] - p[1]) * 111195), f]).sort((a, b) => a[0] - b[0]).slice(0, 6), o = opts(begin(p));
   let best = null;
   for (const [, f] of l) { const r = N.route({ ...o, to: { poi: f } }); if (r.ok && (!best || r.s < best.r.s)) best = { r, f }; }
@@ -370,6 +386,7 @@ let valley = [];
 async function dal() {
   const p = S.pos = await locate();
   if (!p) return toast('Je plek is niet gevonden.');
+  if (away(p)) return toast(away(p));
   valley = N.valley(opts(begin(p)));
   modal(`<div class="head"><h1>Naar het dal</h1><button class="btn sq" data-act="close" aria-label="Sluiten">${I.x}</button></div>${valley.length ? '' : '<p>Vanaf hier is geen dalstation te bereiken op dit niveau. Kies een hoger niveau, of kijk op de borden.</p>'}
     ${valley.map((v, i) => `<button class="btn choice ${i ? '' : 'pri'}" data-act="nav" data-do="base" data-i="${i}"><span class="g">${esc(v.town)}<span class="small">${esc(v.label)}, ${num(v.z)} m${v.route.hardest ? `, tot ${colorOf(v.route.hardest.c)}` : ''}</span></span><b>${dur(v.route.s)}</b></button>`).join('')}${(valley.shut || []).map(v => `<p class="nv-note soft">${I.x}<span>${esc(v.town)}: nu niet te bereiken. ${esc(v.text)}</span></p>`).join('')}`);
@@ -392,7 +409,7 @@ function begunAt() {
 // ---------- knoppen ----------
 const keep = () => store.set('nav-pref', { level: S.level, prefer: S.prefer }), keepSound = () => store.set('nav-geluid', { say: sound.say, buzz: sound.buzz });
 const ACT = {
-  open: choose, close, stop() { closeModal(); close(); }, ask, start, more() { close(); choose(); },
+  open: choose, close, stop() { closeModal(); close(); }, ask, start: () => start(), more() { close(); choose(); },
   here: b => { S.pos = null; S.from = null; to(destOf(b.dataset.id ? { id: b.dataset.id } : K.spotNow())); },
   level(b) { S.level = b.dataset.v; keep(); again(); }, prefer(b) { S.prefer = b.dataset.v; keep(); again(); },
   search: () => K.openSearch(e => { S.pos = null; S.from = null; to(destOf(e)); }, 'Waarheen?'),
@@ -420,6 +437,20 @@ function again() {
   if (S.mode === 'plan') plan();
 }
 export const act = b => ACT[b.dataset.do]?.(b);
-/** App opnieuw gestart tijdens navigeren: het doel weer klaarzetten, hooguit 2 uur oud. */
-export function resume(o) { S.pos = null; to(o.dest); }
+/** App opnieuw gestart tijdens navigeren (o hooguit 2 uur oud). Klopt alles nog, dan gaat het vanzelf verder; anders staat de route klaar. */
+export async function resume(o) {
+  S.pos = null; S.from = null;
+  await to(o.dest);
+  const mine = () => S.mode === 'plan' && S.dest === o.dest && !S.from; // intussen iets anders gekozen? Dan niets doen
+  if (!mine()) return;
+  if (o.over && S.r && !S.r.ok) { S.over = true; plan(); } // 'Toch' had je al gekozen
+  const r = S.r;
+  if (!r?.ok) return;
+  if (!r.steps.length) { store.del('nav'); return; }
+  const ar = r.steps.map(s => D.byId[s.ids[0]]?.properties.a).filter(Boolean);
+  if (sameDay(o.at, Date.now()) && !S.vague && !(r.start?.walk > 300) && (!r.harder.length || o.over) && ar.every(a => opening(a).s === 'open')) {
+    start(o);
+    if (S.mode === 'go') toast('Navigeren gaat verder.');
+  } else toast('Je was aan het navigeren. Tik op Start om verder te gaan.');
+}
 export const _s = S; // voor de tests

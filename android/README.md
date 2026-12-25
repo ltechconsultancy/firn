@@ -162,3 +162,39 @@ D9. **Drie afdalingen naar Insta360:** drie losse GPX-bestanden tegelijk. Neemt 
 23. **Herstart** met Automatisch aan: melding "Automatisch opnemen staat stil". Tikken zet hem weer aan.
 24. **Door het dal rijden, wandelen in het dorp:** er mag geen dag bijkomen.
 25. **Navigeren met het scherm uit:** aanwijzingen klinken door, muziek gaat alleen even zachter.
+
+## Updateknop
+
+Legenda onderaan: versie en **Zoek update**. Bij een nieuwe versie ook een stipje op de i-knop en één melding
+op de kaart (weg te klikken per versie). Niet tijdens een opname, navigeren of terugkijken.
+
+| Bestand | Wat |
+|---|---|
+| `Update.java` | Pure Java: versies als getallen, antwoord van GitHub, ophalen en downloaden (alleen https), weigerregels |
+| `Updater.java` | `window.FirnUpdate`, controle van pakket en ondertekenaar, PackageInstaller |
+| `UpdateReceiver.java` | Uitkomst van de installatie |
+| `../web/js/update.js` | Beeld en zinnen |
+
+- **Adres:** `build.sh` zet `signing/update-url` (één regel, https) in `BuildInfo`. Zonder dat bestand:
+  `releases/latest` van de openbare repo op GitHub. Heb je een eigen variant met extra's, vul dan dat bestand,
+  anders biedt de app de openbare versie aan en die overschrijft je variant (zelfde sleutel).
+- Het antwoord heeft de vorm van GitHub: `tag_name`, `body`, `assets[]` met `name`, `size`,
+  `browser_download_url` en `digest` (`sha256:...`). Zonder digest wordt de versie geweigerd.
+- Voor het installeren moeten kloppen: grootte, sha256, pakketnaam, ondertekenaar en een hogere `versionCode`.
+  Elke release heeft dus een hogere `VERSION_CODE` nodig, en `tag_name` moet gelijk zijn aan `VERSION_NAME`.
+- Vanzelf kijken: hooguit 1x per dag en alleen met de app in beeld. Met de hand: hooguit 1x per minuut.
+
+### Testlijst updateknop (alleen op de telefoon)
+
+Nodig: een build met dit onderdeel erop, en een release (of eigen update-adres) met een hogere versie.
+
+1. **U1** Zoek update zonder en met een nieuwe versie. Vliegtuigstand: "Geen internet".
+2. **U2** Bijwerken op wifi: voortgang, daarna "Firn mag nog geen apps installeren". Open instelling,
+   aanzetten, terug: het gaat vanzelf verder (ook als HyperOS de app intussen sloot: dan na openen).
+3. **U3** Het venster van Android/HyperOS (soms eerst een scanscherm). Kies **annuleren**: er staat een zin en
+   **Installeren** werkt nog, zonder opnieuw te downloaden.
+4. **U4** Installeren: de app sluit, er komt "Firn is bijgewerkt" (op HyperOS alleen zeker met Autostart aan).
+   Na openen: versie nieuw, dagen en instellingen er nog.
+5. **U5** Met Automatisch aan: na het bijwerken "Tik om automatisch opnemen weer te starten"; tikken: wacht weer.
+6. **U6** Mobiel internet: eerst de grootte. Stop halverwege. Daarna opnieuw.
+7. **U7** Tijdens een opname (ook gepauzeerd): geen melding, geen stipje, "Stop eerst je opname".

@@ -79,10 +79,10 @@ function draw() {
     R.rec.push(row(navigator.geolocation ? 'wait' : 'none', 'Plek op de kaart', '', navigator.geolocation ? 'Tik op de kaart op Mijn plek om dit te testen.' : 'Deze browser geeft geen plek door.'));
     R.rec.push(row('none', 'Opnemen', '', 'Dit is de alleen-lezen versie. Opnemen kan in de Android-app.'));
   }
-  const n = D.runs.length + D.lifts.length, oldest = Math.min(...Object.keys(AREAS).map(a => live.statusAt(a) || 0));
+  const n = D.runs.length + D.lifts.length, z = live.look();
   R.data.push(row(n > 100 ? 'ok' : 'bad', 'Kaart zonder internet', n ? `${num(D.runs.length)} pistestukken, ${num(D.lifts.length)} liften` : '', 'De hele kaart en het hoogtemodel zitten in de app.'));
   R.data.push(row(net === null ? 'wait' : net ? 'ok' : 'bad', 'Internet', '', net === false ? 'Geen verbinding. Kaart, zoeken, opnemen en dagen werken gewoon door.' : 'Alleen nodig voor liftstatus, sneeuw en weer.'));
-  R.data.push(row(!oldest ? 'wait' : live.recent(oldest) ? 'ok' : 'bad', 'Liftstatus', oldest ? live.when(oldest) : '', !oldest ? 'Nog niet opgehaald.' : live.fresh(oldest) ? 'Van vandaag. De kaart toont wat dicht is.' : live.recent(oldest) ? 'De liften zijn dicht voor vandaag.' : 'Te oud. De kaart toont daarom niet wat dicht is.'));
+  R.data.push(row(z.k === 'leeg' ? 'wait' : z.k === 'oud' ? 'bad' : 'ok', 'Liftstatus', z.at ? `nagekeken ${live.when(z.at)}, stand ${live.when(z.stand)}` : '', { leeg: 'Nog niet opgehaald.', nu: 'Van vandaag. De kaart toont wat dicht is.', oud: 'Te oud. De kaart toont daarom niet wat dicht is.' }[z.k] || `${z.kop}. ${z.next ? z.next + '.' : ''}`));
   const todo = (R.rec.join('').match(/data-st="(todo|bad)"/g) || []).length;
   const same = !put(page, `<div class="head"><div class="row"><button class="btn sq" data-act="back" aria-label="Terug">${I.back}</button><div><h1 style="font-size:26px">Toestelcheck</h1><p class="kick" style="margin-top:3px;letter-spacing:.02em;text-transform:none">${d?.model ? `${esc(d.model)}, Android ${esc(d.android)}` : 'Browser'}</p></div></div></div>
     ${d?.sensors ? `<section class="card" style="${todo ? 'background:var(--yellow);color:#0A0A0A' : ''}"><h2>${todo ? `Nog ${todo} ${todo === 1 ? 'punt' : 'punten'}` : 'Klaar om op te nemen'}</h2><p style="margin-top:4px">${todo ? 'Kijk hieronder wat er te doen is.' : 'Alles wat nodig is, werkt of is niet nodig.'}</p></section>` : ''}

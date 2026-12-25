@@ -17,6 +17,9 @@
     <!-- Na herstart midden in een opname: melding 'Opname onderbroken' -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Updateknop: na een tik een nieuwe versie van Firn zelf installeren; Android vraagt om bevestiging -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Aanwijzingen bij navigeren -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <queries>
@@ -62,6 +65,8 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <receiver android:name=".UpdateReceiver" android:exported="false" />
 
         <provider
             android:name=".ShareProvider"

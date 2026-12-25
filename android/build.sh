@@ -4,8 +4,8 @@
 set -eu
 cd "$(dirname "$0")"
 
-VERSION_NAME="0.3.1"
-VERSION_CODE="5"
+VERSION_NAME="0.3.2"
+VERSION_CODE="6"
 MIN_SDK=29
 TARGET_SDK=35
 
@@ -19,11 +19,26 @@ KS_PASS="${KS_PASS:?zet KS_PASS, zie README.md}"
 WEB="${WEB:-../web}"
 
 rm -rf build && mkdir -p build/gen/nl/ltechconsultancy/firn build/classes build/dex build/assets/web dist
-OUT="dist/firn-v$VERSION_NAME.apk"
+OUT="${OUT:-dist/firn-v$VERSION_NAME.apk}"
+
+# Waar de updateknop kijkt. signing/ gaat niet mee naar de openbare versie: daar geldt altijd GitHub.
+UPDATE_URL="https://api.github.com/repos/ltechconsultancy/firn/releases/latest"
+if [ -f signing/update-url ]; then
+  UPDATE_URL=$(tr -d ' \t\r\n' < signing/update-url)
+elif [ -f signing/firn.p12 ]; then
+  echo "LET OP: signing/update-url ontbreekt. Deze APK haalt updates van GitHub." >&2
+  echo "LET OP: heb je een eigen variant met extra's, zet daar dan eerst het eigen adres in." >&2
+  echo "LET OP: anders overschrijft de openbare versie die variant." >&2
+fi
+case "$UPDATE_URL" in
+  *[\"\\]*) echo "STOP: vreemde tekens in het update-adres" >&2; exit 1 ;;
+  https://?*) ;;
+  *) echo "STOP: het update-adres moet met https:// beginnen" >&2; exit 1 ;;
+esac
 
 cat > build/gen/nl/ltechconsultancy/firn/BuildInfo.java <<JAVA
 package nl.ltechconsultancy.firn;
-final class BuildInfo { static final String VERSION = "$VERSION_NAME"; }
+final class BuildInfo { static final String VERSION = "$VERSION_NAME"; static final String UPDATE_URL = "$UPDATE_URL"; }
 JAVA
 
 echo "== web"

@@ -14,6 +14,12 @@ public class ResumeReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
         String id = Rec.activeId(c);
         boolean auto = Rec.auto(c);
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction()) && Updater.get(c).installedByUs() && id == null) {
+            // eigen updateknop (kan niet tijdens een opname): zeggen dat het gelukt is
+            Rec.showUpdated(c, auto);
+            if (auto) Rec.watchdog(c, true);
+            return;
+        }
         if (id == null && !auto) return;
         if (RecorderService.instance == null) {
             if (id != null && Rec.stale(c, id)) {

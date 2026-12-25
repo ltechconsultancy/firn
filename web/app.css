@@ -331,3 +331,23 @@ ol.how li::before { content: counter(n); flex: none; width: 28px; height: 28px; 
 #kaal { position: fixed; z-index: 25; left: calc(var(--l) + 12px); right: calc(var(--r) + 12px); bottom: calc(var(--b) + 12px); display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; pointer-events: none; } #kaal .btn { pointer-events: auto; width: 58px; min-height: 58px; margin: 0; } .kaal-l { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; } #kaal .osm { text-align: left; }
 .schoon :is(#nav, .over, #sheet, .tk-panel, .nv-low, .nv-plan, .nv-top:not(.nu)) { display: none !important; } .schoon .strip.low2 { height: var(--b); opacity: .7; } .schoon #toast { bottom: calc(var(--b) + 84px); }
 .mini .nv-ico { flex: none; } .nv-mini b { overflow-wrap: anywhere; } .nv-top.mini .pijl { width: 24px; height: 24px; }
+/* ---- Kaartlagen boven de smalle sneeuwkaart ---- */
+.lagen-sneeuw #sheet { bottom: calc(var(--foot) + var(--snh, 110px) + 6px); max-height: calc(100vh - var(--foot) - var(--snh, 110px) - var(--t) - 156px); }
+.lagen-sneeuw .side > :not(.duoknop) { display: none; }
+/* ---- Verversknop, 2D/3D en onnauwkeurige plek ---- */
+.chip.knop { padding: 7px 9px; gap: 8px; } .chip.knop svg { width: 18px; height: 18px; } .chip.knop b, .chip.knop small { display: block; } .chip.knop b { font: 700 15.5px/1.15 var(--head); } .chip.knop small { margin-top: 3px; font: 500 12.5px/1.25 var(--head); } .chip.knop .nb { font-weight: 700; }
+.sn-head > .g { flex: 1; min-width: 0; } .versknop { margin-top: 12px; } .versknop .chip.knop { max-width: 100%; }
+.tweed { position: relative; display: flex; width: 108px; height: 54px; flex: none; margin: 0 var(--sh) var(--sh) 0; background: var(--paper); border: var(--bw) solid var(--ink); box-shadow: var(--sh) var(--sh) 0 var(--ink); }
+.tweed span { flex: 1; display: flex; align-items: center; justify-content: center; font: 700 17px/1 var(--head); } .tweed span + span { border-left: 2px solid var(--ink); }
+.tweed[aria-pressed=false] span:first-child, .tweed[aria-pressed=true] span:last-child { background: var(--accent); color: var(--on-accent); }
+.tweed:active { transform: translate(var(--sh), var(--sh)); box-shadow: none; }
+.me.vaag { background: #fff; border-style: dashed; box-shadow: 0 0 0 3px rgba(255, 255, 255, .7), 0 0 0 12px rgba(202, 252, 3, .35); }
+/* ---- Updateknop ---- */
+.upd .upd-top .btn { flex: none; } .upd-new { margin-top: 16px; } .upd-new .btn.big { margin-top: 6px; } .upd .bar { height: 18px; }
+.upd-notes { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; max-height: 32vh; overflow-y: auto; margin-bottom: 14px; }
+.upd-msg { font-weight: 700; margin-top: 10px; }
+#updmelding { position: fixed; z-index: 12; top: calc(var(--t) + 78px); left: calc(var(--l) + 12px); right: calc(var(--r) + 144px); display: flex; flex-wrap: wrap; gap: 8px; padding: 9px; background: var(--paper); border: var(--bw) solid var(--ink); box-shadow: var(--sh) var(--sh) 0 var(--ink); }
+#updmelding b { flex: 1 0 100%; font: 700 15px/1.25 var(--head); } #updmelding .btn { flex: 1; min-height: 48px; margin: 0; box-shadow: none; border-width: 2px; padding: 4px 8px; font-size: 14px; } #updmelding .btn.sq { flex: none; width: 48px; padding: 0; }
+body.upd-nieuw button.btn[data-act="info"] { position: relative; }
+body.upd-nieuw button.btn[data-act="info"]::after { content: ""; position: absolute; top: -7px; right: -7px; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); border: 3px solid var(--ink); box-shadow: 0 0 0 2px var(--paper); }
+.schoon #updmelding { display: none; }

@@ -64,6 +64,8 @@ export function statusTag(s, fresh = true) {
   const [w, c, i] = STATUS[s] || STATUS.unknown;
   return fresh ? `<span class="tag ${c}">${i}${w}</span>` : `<span class="tag soft">${I.time}Was ${w.toLowerCase()}</span>`;
 }
+/** Verversknop: wat we nu weten, wanneer er gekeken is, en (note) waarom er deze keer niets gehaald is. */
+export const againBtn = (act, kop, sub, { busy = false, warn = false, note = '', cls = '' } = {}) => `<button class="chip knop ${warn ? 'warn' : ''} ${cls}" data-act="${act}" aria-busy="${busy}" aria-label="${esc([busy ? 'Ophalen' : kop, sub, note].flat().filter(Boolean).join('. '))}. Tik om te verversen">${warn && !busy ? I.warn : I.again}<span class="g"><b>${busy ? 'Ophalen' : esc(kop)}</b>${(Array.isArray(sub) ? sub : [sub]).filter(Boolean).map(x => `<small>${esc(x)}</small>`).join('')}${note && !busy ? `<small class="nb">${esc(note)}</small>` : ''}</span></button>`;
 /** Timer die echt uit staat zolang de app niet in beeld is. Geeft een functie terug om hem te stoppen. */
 export function every(ms, fn) {
   let t = null;

@@ -51,7 +51,7 @@ export function show(root) {
       s ||= await daySum(t, busy);
       if (my !== alive) return;
       const d = $('#d-' + t.id);
-      if (d) d.innerHTML = `<p class="small" style="margin-top:4px">${hm(t.startedAt)} tot ${hm(t.endedAt)}${s.areas.length ? '. ' + s.areas.map(a => AREAS[a].n).join(', ') : ''}</p><div class="nums c4" style="margin-top:12px">${fig(num(s.runs), '', s.runs === 1 ? 'afdaling' : 'afdalingen')}${fig(num(s.drop), '', 'm daling')}${fig(num(s.dist / 1000), '', 'km')}${fig(kmh(s.top), '', 'top km/u')}</div>`;
+      if (d) d.innerHTML = `<p class="small" style="margin-top:4px">${hm(t.startedAt)} tot ${hm(t.endedAt)}${s.areas.length ? '. ' + s.areas.map(a => AREAS[a].n).join(', ') : ''}</p>${!s.runs && !s.lifts ? '<p style="margin-top:8px">Geen lift of afdaling in deze opname.</p>' : `<div class="nums c4" style="margin-top:12px">${fig(num(s.runs), '', s.runs === 1 ? 'afdaling' : 'afdalingen')}${fig(num(s.drop), '', 'm daling')}${fig(num(s.dist / 1000), '', 'km')}${fig(kmh(s.top), '', 'top km/u')}</div>`}`;
     }
   })();
   return () => { alive++; };
@@ -70,7 +70,11 @@ export function showDay(root, id) {
 function detail(A) {
   const S = A.stats, segs = A.segments, tot = S.tSki + S.tLift + S.tStill || 1;
   $('#wait').remove();
-  if (!segs.length) { $('#body').innerHTML = `<section class="card"><h2>Te weinig metingen</h2><p style="margin:6px 0 14px">In dit spoor staan ${num(S.n || 0)} bruikbare punten.</p><button class="btn" data-act="del">${I.trash}Verwijder dag</button></section>`; return; }
+  if (!segs.length || !S.runs && !S.lifts && S.t1 - S.t0 < 180e3) { $('#body').innerHTML = `<section class="card"><h2>${segs.length ? 'Niets om te laten zien' : 'Te weinig metingen'}</h2><p style="margin:6px 0 14px">${segs.length ? `Geen lift of afdaling. Deze opname duurt maar ${S.t1 - S.t0 < 90e3 ? num((S.t1 - S.t0) / 1000) + ' s' : dur((S.t1 - S.t0) / 1000)}.` : 'De opname stopte voordat de gps je plek goed wist.'}</p><button class="btn" data-act="del">${I.trash}Verwijder dag</button></section>`; return; }
+  const P = A.points, [[w, z], [o, n]] = M.BOUNDS;
+  if (!S.runs && !S.lifts && (P.lon[0] < w || P.lon[0] > o || P.lat[0] < z || P.lat[0] > n)) { // thuis geprobeerd: een lege kaart helpt niemand
+    $('#body').innerHTML = `<section class="card"><h2>Buiten het Zillertal</h2><p style="margin:6px 0 14px">Van ${hm(S.t0)} tot ${hm(S.t1)}, ${num(S.n)} metingen. Firn heeft hier geen kaart, pisten of liften. De opname zelf is goed bewaard.</p><button class="btn" data-act="insta">${CAM}Insta360</button></section><button class="btn" data-act="del">${I.trash}Verwijder dag</button>`; return;
+  }
   $('#body').innerHTML = `
     <div class="daymap"><div class="in" id="dm"></div></div>
     <button class="speedkey" id="speedkey" data-act="routes" aria-label="Kleur van je route kiezen">${speedKey()}</button>
@@ -85,7 +89,7 @@ function detail(A) {
     ${K.fold('dag-tijdlijn', 'Tijdlijn', timeline(A))}
     <p class="small" style="margin-bottom:16px">Hoogte uit ${{ barometer: 'de barometer, geijkt met het hoogtemodel', hoogtemodel: 'gps en hoogtemodel', gps: 'gps' }[S.source]}. ${S.gap > 10 ? `Langste gat in de opname: ${S.gap < 90 ? num(S.gap) + ' s' : dur(S.gap)}.` : 'Geen gaten in de opname.'}</p>
     <button class="btn" data-act="del">${I.trash}Verwijder dag</button>`;
-  const P = A.points, b = new M.ML.LngLatBounds();
+  const b = new M.ML.LngLatBounds();
   for (const s of segs) if (s.type !== 'still') for (let i = s.i0; i <= s.i1; i += 5) b.extend([P.lon[i], P.lat[i]]);
   if (b.isEmpty()) b.extend([P.lon[0], P.lat[0]]);
   dmap = M.createMap($('#dm'), { bounds: b, padding: 26 });

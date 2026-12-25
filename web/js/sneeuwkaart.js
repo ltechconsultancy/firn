@@ -43,8 +43,12 @@ export function open(m, root, stand) {
   pick(tab);
   room();
 }
+/** Kaartlagen open: zolang alleen de smalle balk. Wat je zelf koos (in- of uitgeklapt) blijft bewaard en komt daarna terug. */
+let tight = false;
+export function squeeze(on) { if (!map || on === tight) return; tight = on; render(); room(); }
+const wideOpen = () => !tight && K.isOpen('sneeuw');
 /** Het midden van de kaart hoort boven het paneel. */
-function room() { map.easeTo({ padding: { top: 0, right: 0, left: 0, bottom: K.isClean() ? 0 : K.isOpen('sneeuw') ? 250 : 110 }, duration: 300 }); }
+function room() { map.easeTo({ padding: { top: 0, right: 0, left: 0, bottom: K.isClean() ? 0 : wideOpen() ? 250 : 110 }, duration: 300 }); }
 /** Paneel in- of uitgeklapt, of alle knoppen weg: opnieuw tekenen en de kaart meer ruimte geven. */
 export function klapped() { if (map) { render(); room(); } }
 addEventListener('firn.klap', e => { if (e.detail.key === 'sneeuw') klapped(); });
@@ -61,6 +65,7 @@ export function close() {
   for (const l of ['snst', 'snow']) if (map.getLayer(l)) map.removeLayer(l);
   for (const s of ['snst', 'snow']) if (map.getSource(s)) map.removeSource(s);
   map.easeTo({ padding: { top: 0, right: 0, left: 0, bottom: 0 }, duration: 0 });
+  tight = false; document.body.style.removeProperty('--snh');
   box.remove(); map = box = cv = paint = run = null; entry = {};
   return true;
 }
@@ -138,7 +143,7 @@ function render() {
   if (!map || document.hidden) return;
   const e = entry[key()], r = range(), now = Date.now(), p = pos[key()], $ = s => box.querySelector(s);
   for (const b of box.querySelectorAll('.sn-t button')) b.setAttribute('aria-pressed', b.dataset.k === tab);
-  const on = K.isOpen('sneeuw');
+  const on = wideOpen();
   let head, sub = '', chips = '', src = '', kind = '', time = '';
   box.classList.toggle('mini', !on);
   const old = e && now > G.SETS[key()].next(e.g, e) + (tab === 'now' ? 20 * 60e3 : 2 * 36e5);
@@ -150,12 +155,12 @@ function render() {
     head = far ? `Verse sneeuw tot en met ${R.dayName(run.ends[p] - 36e5, now)}` : `Verse sneeuw tot ${R.moment(run.ends[p], now)}`;
     chips = [6, 12, 24, 48].map(h => chip(h - 1, `+${h}u`, !far && p === h - 1, !far && h > run.ends.length)).join('') + chip(6, '7 dgn', far, 0, 1);
     if (far) sub = `<b>Grof model</b>, vakken van 7 km. Na 3 dagen onzeker`;
-    src = far ? `Vanaf nu. Opgehaald ${R.moment(e.at, now)}` : `Vanaf nu. Berekening van ${R.moment(e.g.ref, now)}`;
+    src = `Vanaf nu. Nagekeken ${R.moment(e.at, now)}${far ? '' : `, berekening van ${R.moment(e.g.ref, now)}`}`;
   } else if (tab === 'now') {
     const t = e.g.t[p], st = e.g.t[1] - e.g.t[0];
     head = `Neerslag ${R.clock(t - st)} tot ${R.clock(t)}`;
     chips = [0, 1, 2, 3].map(h => { const q = h === 3 ? r[1] : r[0] + h * 4; return chip(q, h === 3 ? 'Eind' : h ? `+${h} u` : 'Nu', p === q && !(h === 3 && r[1] === r[0]), h && h < 3 && q > r[1]); }).join('');
-    src = `Radar en metingen van ${R.moment(e.g.ref, now)}`;
+    src = `Nagekeken ${R.moment(e.at, now)}, radar van ${R.moment(e.g.ref, now)}`;
   } else {
     const d = R.date(e.g.t[p]);
     head = diff ? `Erbij of eraf op ${d}` : `Sneeuwhoogte ${d}`;
@@ -177,6 +182,7 @@ function render() {
   $('.sn-c').hidden = !r;
   if (r) { const i = $('input'); i.min = r[0]; i.max = r[1]; if (+i.value !== p) i.value = p; i.style.setProperty('--p', `${r[1] > r[0] ? (p - r[0]) / (r[1] - r[0]) * 100 : 0}%`); i.setAttribute('aria-valuetext', head); }
   put($('.sn-s'), `${src && on ? src + '. ' : ''}© ${said.src}, CC BY 4.0. © OpenStreetMap`);
+  if (tight) document.body.style.setProperty('--snh', box.offsetHeight + 'px'); // zo hoog moet Kaartlagen erboven beginnen
   draw(r); stations(); if (hit) label();
 }
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));

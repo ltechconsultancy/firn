@@ -109,7 +109,7 @@ function open(c, race = null) {
   S.speed = S.picked[S.kind] || TEMPO[S.kind];
   film();
   panel(); title(true);
-  $('#tk-race').hidden = !(c.seg?.type === 'run' && F.runIndex(A).some(r => r.i === c.what)); $('#tk-race').classList.toggle('on', !!race); $('#tk-behind').hidden = true;
+  $('#tk-race').hidden = !(c.seg?.type === 'run' && F.runIndex(A).some(r => r.i === c.what)); $('#tk-race').classList.toggle('on', !!race); $('#tk-race').setAttribute('aria-pressed', !!race); $('#tk-behind').hidden = true;
   if (S.map.getLayer('run')) { rest(); lay(); }
   need();
 }

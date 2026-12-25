@@ -475,6 +475,22 @@ final class Rec {
         return String.format(new Locale("nl", "NL"), "%.1f km", m / 1000);
     }
 
+    /** Na de updateknop: de app is door Android gesloten. Automatisch opnemen gaat pas weer door na een tik. */
+    static void showUpdated(Context c, boolean auto) {
+        try {
+            notificationManager(c).notify(NID_BROKEN, new Notification.Builder(c, CH_BROKEN)
+                    .setSmallIcon(R.drawable.ic_stat)
+                    .setContentTitle("Firn is bijgewerkt")
+                    .setContentText(auto ? "Tik om automatisch opnemen weer te starten" : "Tik om te openen")
+                    .setAutoCancel(true)
+                    .setOnlyAlertOnce(true)
+                    .setContentIntent(open(c, 2, null))
+                    .build());
+        } catch (RuntimeException e) {
+            Log.w(TAG, "melding", e);
+        }
+    }
+
     static void showBroken(Context c) {
         try {
             notificationManager(c).notify(NID_BROKEN, new Notification.Builder(c, CH_BROKEN)

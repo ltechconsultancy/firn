@@ -145,7 +145,7 @@ test('F9: zonder internet, nooit eerder verbinding gehad', async () => {
   await map(p, '(m.jumpTo({ center: [11.86, 47.18], zoom: 11 }), 1)'); await still(p); // tijdens een opname volgt de kaart je plek: eerst terug naar het hele dal
   ok.kaart = await map(p, 'm.queryRenderedFeatures({ layers: ["run"] }).length > 0');
   await s.ctx.setOffline(true);
-  assert.match(await p.textContent('.low'), /nog niet geladen/);
+  assert.match(await p.textContent('.low'), /Nog geen liftstatus/);
   await p.click('[data-act=search]'); await p.fill('#q', 'gerent'); await p.waitForSelector('#res button'); await p.click('#res button'); await p.waitForSelector('#sheet:not([hidden])'); ok.zoeken = /Geen status/.test(await p.textContent('#sheet'));
   await p.click('#sheet .x'); await p.click('[data-go=opnemen]'); await p.waitForFunction(() => document.querySelector('#l-now h3'), null, { timeout: 20000 }); ok.opname = true;
   await p.click('[data-go=dagen]'); await p.waitForFunction(() => document.querySelectorAll('.nums.c4').length === 4, null, { timeout: 40000 }); await p.click('.hit >> nth=1'); await p.waitForFunction(() => window.firnDay, null, { timeout: 60000 }); ok.dagen = true;
@@ -157,7 +157,7 @@ test('F9: zonder internet, nooit eerder verbinding gehad', async () => {
 
 test('F11: status met tijdstip, oude status herkenbaar, hooguit één keer per uur ophalen', async () => {
   const s = await open(b, { native: idle() }), p = s.page, c = [], seen = s.seen;
-  await ready(p); await p.waitForFunction(() => /Status 09:41/.test(document.querySelector('.low')?.textContent));
+  await ready(p); await p.waitForFunction(() => /Nagekeken 10:2\d.*stand 09:41/.test(document.querySelector('.low')?.textContent));
   const shut = () => p.evaluate(() => import('/js/data.js').then(d => [...d.D.runs, ...d.D.lifts].filter(f => f.properties.st === 'shut').length));
   c.push(await shut() > 50);
   await p.click('[data-go=sneeuw]'); await p.waitForSelector('.dl'); await p.waitForTimeout(300);
@@ -174,7 +174,7 @@ test('F11: status met tijdstip, oude status herkenbaar, hooguit één keer per u
   // de volgende ochtend, zonder bereik
   await s.ctx.setOffline(true);
   await p.evaluate(() => { window.__shift(22 * 3600e3); document.dispatchEvent(new Event('visibilitychange')); }); await p.waitForTimeout(400);
-  c.push(await shut() === 0, /Oude status: gisteren 09:41/.test(await p.textContent('.low')));
+  c.push(await shut() === 0, /Nagekeken gisteren 10:2\d, stand gisteren 09:41/.test(await p.textContent('.low')));
   await p.evaluate(() => import('/js/kaart.js').then(k => import('/js/data.js').then(d => k.openItem(d.D.runs.find(f => f.properties.n === 'Harakiri').properties.id))));
   c.push(/Was open.*gisteren 09:42/s.test(await p.textContent('#sheet')) && !await p.locator('#sheet .tag.ok').count());
   await p.click('#sheet .x'); await p.click('[data-go=sneeuw]'); await p.waitForSelector('.card .num');

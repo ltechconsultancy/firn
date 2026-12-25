@@ -4,6 +4,7 @@ import * as native from './native.js';
 import { loadBase, refreshStatus, applyStatus } from './data.js';
 import * as Map_ from './map.js';
 import * as kaart from './kaart.js';
+import * as update from './update.js';
 import { R, pull, tick } from './rec.js';
 
 const LAZY = { opnemen: () => import('./opnemen.js'), dagen: () => import('./dagen.js'), dag: () => import('./dagen.js'), terug: () => import('./terugkijk.js'), deel: () => import('./delen.js'), sneeuw: () => import('./sneeuw.js'), toestel: () => import('./toestel.js'), info: () => import('./info.js') };
@@ -65,7 +66,7 @@ window.onFirnBack = () => {
   go({ dag: 'dagen', toestel: native.has() ? 'opnemen' : 'info' }[name] || 'kaart');
   return true;
 };
-window.onFirnEvent = () => { pull(); nav(); page.refresh?.(); if (name === 'kaart') kaart.live(); };
+window.onFirnEvent = () => { pull(); nav(); page.refresh?.(); if (name === 'kaart') kaart.live(); update.sync(); };
 window.addEventListener('hashchange', route);
 
 /** Liftstatus vaker: alleen als de kaart of Sneeuw in beeld is, of tijdens navigatie (dan ook met het scherm uit). live.js bewaakt hoe vaak er echt iets gehaald wordt. */
@@ -73,7 +74,8 @@ let asked = 0;
 async function status() {
   if (document.hidden || name !== 'kaart' && name !== 'sneeuw') { if (!native.state().navigating) return; }
   asked = Date.now();
-  if (await refreshStatus() && map) Map_.updateStatus(map); shown();
+  const got = refreshStatus(); if (name === 'kaart') kaart.draw(); // de knop zegt dat er opgehaald wordt
+  if (await got && map) Map_.updateStatus(map); shown();
 }
 /** Na de verversknop (live.refresh) de nieuwe stand op de kaart zetten. */
 addEventListener('firn.live', () => { if (applyStatus() && map) Map_.updateStatus(map); shown(); });
@@ -85,14 +87,17 @@ document.addEventListener('visibilitychange', () => {
   status();
   if (R.id) { if (name === 'kaart') kaart.live(); tick(true).then(() => name === 'kaart' && kaart.live()); }
 });
+window.addEventListener('offline', () => shown()); // de verversknop en Sneeuw zeggen dan dat er geen internet is
 window.addEventListener('online', () => { if (!document.hidden) status(); }); // geen netwerk met het scherm uit
 
 pull();
 nav();
+update.init(); // updateknop: alleen in de Android-app
 await loadBase();
 map = Map_.createMap($('#map'), { camera: store.get('cam'), padding: 12 });
 kaart.init(map);
 route();
 map.once('load', () => { performance.mark('firn-kaart'); window.firnReady = true; status(); });
 setInterval(status, 10 * 60e3); // geen every(): tijdens navigatie loopt dit door met het scherm uit
+every(60e3, () => { if (applyStatus()) Map_.updateStatus(map); if (name === 'kaart') kaart.minute(); }); // om 17:00 of om middernacht klopt de status ineens niet meer
 export const _map = () => map;

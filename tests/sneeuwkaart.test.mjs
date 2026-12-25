@@ -200,7 +200,7 @@ test('sneeuwkaart: tik, afspelen, licht en donker, terugknop', async () => {
 test('sneeuwkaart: geen internet, mislukt en te oud', async () => {
   const s = await open(b, { native: idle(), now: NOON, ls: cam, hash: '#kaart/sneeuw' }), p = s.page;
   await ready(p); await snow(p); await s.ctx.setOffline(true); await p.evaluate(() => window.__shift(9 * 3600e3)); await hide(p, true); await hide(p, false);
-  await p.waitForFunction(() => /Geen internet/.test(document.querySelector('.sn-h').textContent)); assert.match(await text(p, '.sn-s'), /Berekening van vandaag 07:00/); assert.ok(await p.locator('.sn-r').count(), 'de laatste kaart blijft staan, met tijdstip');
+  await p.waitForFunction(() => /Geen internet/.test(document.querySelector('.sn-h').textContent)); assert.match(await text(p, '.sn-s'), /Nagekeken vandaag \d\d:\d\d, berekening van vandaag 07:00/); assert.ok(await p.locator('.sn-r').count(), 'de laatste kaart blijft staan, met tijdstip');
   await p.click('.sn-t [data-k=now]'); await p.waitForFunction(() => /nog geen kaart bewaard/.test(document.querySelector('.sn-h').textContent)); assert.equal(await p.locator('.sn-r').count(), 0);
   await p.click('.sn-t [data-k=nwp]'); await p.evaluate(() => window.__shift(72 * 3600e3)); await hide(p, true); await hide(p, false); await p.waitForFunction(() => /te oud/.test(document.querySelector('.sn-h').textContent)); assert.equal(await p.locator('.sn-r').count(), 0, 'een verlopen kaart nooit als nu tonen');
   await s.ctx.close();

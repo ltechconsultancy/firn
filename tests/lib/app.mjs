@@ -27,9 +27,10 @@ export async function tracks() {
 }
 export async function launch() { return chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); }
 
-/** opt: { dark, native: {tracks, recording, device} | null, live: true|false, now, bars, scale, ls, seen: [], bron: { sleutel: tekst } } (bron: pagina's van skigebieden, mag tijdens de test veranderen) */
+/** tz: tijdzone van de telefoon. geo: null = plek geweigerd. net(url): 'hang' = komt nooit aan, een getal = foutcode, een tekst = dat antwoord; anders het bewaarde antwoord.
+ * opt: { dark, native: {tracks, recording, device} | null, live: true|false, now, bars, scale, ls, seen: [], bron: { sleutel: tekst } } (bron: pagina's van skigebieden, mag tijdens de test veranderen) */
 export async function open(browser, opt = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 394, height: 853 }, deviceScaleFactor: opt.scale || 1, isMobile: true, hasTouch: true, colorScheme: opt.dark ? 'dark' : 'light', locale: 'nl-NL', timezoneId: 'Europe/Vienna', geolocation: opt.geo || { latitude: 47.1656, longitude: 11.8145, accuracy: 5 }, permissions: ['geolocation'] });
+  const ctx = await browser.newContext({ viewport: { width: 394, height: 853 }, deviceScaleFactor: opt.scale || 1, isMobile: true, hasTouch: true, colorScheme: opt.dark ? 'dark' : 'light', locale: 'nl-NL', timezoneId: opt.tz || 'Europe/Vienna', geolocation: opt.geo || { latitude: 47.1656, longitude: 11.8145, accuracy: 5 }, permissions: opt.geo === null ? [] : ['geolocation'] });
   const page = await ctx.newPage(), seen = opt.seen || [], errors = [];
   page.on('pageerror', e => errors.push(String(e.stack || e)));
   page.on('console', m => { if (m.type() === 'error' && !/ERR_INTERNET|ERR_FAILED|Failed to load resource/.test(m.text())) errors.push(m.text()); });
@@ -45,6 +46,10 @@ export async function open(browser, opt = {}) {
     }
     seen.push(r.request().url());
     if (opt.live === false) return r.abort('internetdisconnected');
+    const x = opt.net?.(r.request().url());
+    if (x === 'hang') return;
+    if (typeof x === 'number') return r.fulfill({ status: x, headers: { 'access-control-allow-origin': '*' } });
+    if (typeof x === 'string') return r.fulfill({ body: x, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } });
     const noon = n => ((opt.now || NOW) >= NOON - 6e5 && fs.existsSync(path.join(ROOT, 'tests/live/middag', n)) ? 'middag/' + n : n); // antwoorden van 12:10 tot 12:30
     const live = n => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'tests/live', noon(n))), contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } });
     const m = /json\/at\/(.+?)(\.details)?\.json$/.exec(u.pathname);

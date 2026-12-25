@@ -88,7 +88,7 @@ async function upd(s0) {
   $('#l-t', el).textContent = clock(Math.max(0, (Date.now() - s.startedAt) / 1000));
   if (mode === 'loopt') $('#l-v', el).textContent = ok && f.speed != null ? num(f.speed < 0.6 ? 0 : f.speed * 3.6) : '–';
   const last = A?.segments[A.segments.length - 1], prev = A && [...A.segments].reverse().find(x => x.type !== 'still');
-  put($('#l-now', el), !A || !prev ? `<span class="tag soft">${I.time}${s.points < 5 ? 'Wacht op de eerste metingen' : 'Eerste lift of afdaling volgt'}</span>`
+  put($('#l-now', el), !A || !prev ? `<span class="tag soft">${I.time}${s.points < 5 ? 'Wacht op de eerste metingen' : 'Eerste lift of afdaling volgt'}</span>${s.points < 5 && Date.now() - s.startedAt > 60e3 ? '<p class="small" style="margin-top:8px">Nog geen plek gevonden. Ga naar buiten, met vrij zicht op de lucht. De opname loopt door.</p>' : ''}`
     : `<div class="row"><span class="shield ${prev.type === 'lift' ? 'lift' : prev.main?.diff || 'route'}">${prev.type === 'lift' ? I.lift : esc(prev.main?.r || '') || I.peak}</span><div class="g"><h3>${esc(bare(prev.name, prev.main?.r))}</h3><p class="small">${last === prev && mode !== 'pauze' ? (prev.type === 'lift' ? 'In de lift' : 'Afdaling') + ` sinds ${hm(prev.t0)}` : (prev.type === 'lift' ? 'Laatste lift' : 'Laatste afdaling') + `, klaar om ${hm(prev.t1)}`}</p></div></div>`);
   const figs = () => put($('#l-n', el || document), `<div id="l-a">${fig(alt == null ? '–' : num(alt), 'm', 'hoogte')}</div>`
     + fig(num(st?.runs ?? 0), '', st?.runs === 1 ? 'afdaling' : 'afdalingen') + fig(num(st?.drop ?? 0), 'm', 'gedaald')

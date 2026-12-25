@@ -141,7 +141,7 @@ const ends = () => fc(D.lifts.filter(f => f.properties.len > 120).flatMap(f => {
 // labels naast de pisten, niet erop
 const LABEL = { hintertux: [11.745, 47.032], mayrhofen: [11.945, 47.128], hochzillertal: [11.728, 47.292], arena: [12.055, 47.193], spieljoch: [11.735, 47.357] };
 const areas = () => fc(Object.entries(AREAS).map(([a, o]) => {
-  const e = resort(a), ok = e?.lifts && fresh(e.lt);
+  const e = resort(a), ok = e?.lifts && fresh(e.lt, Date.now(), a);
   return pt(LABEL[a], { a, n: o.n, ...(ok ? { sub: `${e.lifts.open} van ${e.lifts.total} liften open` } : {}) });
 }));
 

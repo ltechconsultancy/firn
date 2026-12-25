@@ -27,34 +27,70 @@ SOURCES.vooruit = {
 };
 SOURCES.zon = { url: `https://api.open-meteo.com/v1/forecast?latitude=${col(0)}&longitude=${col(1)}&elevation=${col(2)}&daily=sunshine_duration&timezone=Europe%2FVienna&forecast_days=8`, pick: pickZon, every: 6 * HOUR };
 
+const vol = {}; // past het niet meer in de opslag, dan geldt het antwoord zolang de app open is
 /** Bewaard antwoord: { at: moment van ophalen (ms), data } of null. */
 export function saved(key) {
+  if (vol[key]) return vol[key];
   try { return JSON.parse(localStorage.getItem(P + key)); } catch { return null; }
 }
+function keep(key, e) { dayMemo = {}; delete vol[key]; try { localStorage.setItem(P + key, JSON.stringify(e)); } catch { vol[key] = e; } }
+
+// ---------- klok van het skigebied ----------
+// Openingstijden gelden in Tirol. De telefoon kan in een andere tijdzone staan: vergelijken doen we met de klok daar, tonen met de klok van de telefoon.
+const VIE = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Vienna', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }), offs = {};
+function off(t) { const h = Math.floor(t / HOUR); if (offs[h] == null) { const p = Object.fromEntries(VIE.formatToParts(h * HOUR).map(x => [x.type, +x.value])); offs[h] = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - h * HOUR; } return offs[h]; }
+const mins = s => +s.slice(0, 2) * 60 + +s.slice(3, 5), clock = t => Math.floor((t + off(t)) / 60e3) % 1440, dayOf = t => Math.floor((t + off(t)) / 864e5);
+export const sameDay = (a, b) => dayOf(a) === dayOf(b);
+/** 'hh:mm' in Tirol, plus dagen na de dag van t -> ms. */
+const atClock = (t, s, plus = 0) => { const u = (dayOf(t) + plus) * 864e5 + mins(s) * 60e3; return u - off(u - off(t)); };
 // ---------- rechtstreeks van de pagina van het skigebied ----------
 // Alleen in de Android-app (een browser mag die pagina's niet lezen). Bewaard als 'bron_<naam>': { at, data: { t, stand, sig, cnt, tot, lifts, slopes } }.
 // t = wanneer wij de losse liften voor het laatst bevestigd zagen, stand = het tijdstip dat het skigebied er zelf bij zet.
 const OWN = Object.fromEntries(Object.entries(B.PAGES).map(([k, p]) => ['bron_' + k, { ...p, k }])), big = {}; // big: laatste keer dat de grote pagina is gehaald, { at, bad }
 /** Alles waar de liftstatus uit komt. */
 export const liftKeys = () => [...Object.keys(OWN), ...Object.values(AREAS).flatMap(a => ['lrd_' + a.lr, 'lr_' + a.lr])];
-const own = lr => { const k = Object.keys(OWN).find(q => OWN[q].lr === lr), e = k && saved(k)?.data; return e ? { ...e, src: OWN[k].n } : null; };
-const mins = s => +s.slice(0, 2) * 60 + +s.slice(3, 5), clock = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+const own = lr => { const k = Object.keys(OWN).find(q => OWN[q].lr === lr), e = k && saved(k)?.data; return e ? { ...e, at: saved(k).at, src: OWN[k].n } : null; };
 const hoursOf = lr => saved('lr_' + lr)?.data.hours || null;
-/** Is er nu iets te halen? Van een uur voor openen tot een half uur na sluiten. 's Nachts nooit. */
+/** Heeft vanzelf ophalen nu zin? Van een uur voor openen tot een half uur na sluiten. 's Nachts nooit. */
 const awake = (lr, now = Date.now()) => { const h = hoursOf(lr) || ['08:00', '17:00'], m = clock(now); return m >= mins(h[0]) - 60 && m <= mins(h[1]) + 30; };
-let shutMemo = [0, 0];
-/** Minuut van de dag waarop het laatste gebied sluit. */
-function lastShut(now) {
-  const m = Math.floor(now / 60e3);
-  if (shutMemo[0] !== m) { const l = Object.values(AREAS).map(a => hoursOf(a.lr)?.[1]).filter(Boolean).map(mins); shutMemo = [m, l.length ? Math.max(...l) : 17 * 60]; }
-  return shutMemo[1];
+let dayMemo = {};
+/** Openingstijden van één gebied op een dag, [van, tot] in ms. null = niet bekend, te lang geleden gehoord, of buiten het seizoen. */
+function hoursOn(a, now, plus = 0) {
+  const d = saved('lr_' + AREAS[a].lr)?.data, h = d?.hours, iso = new Date((dayOf(now) + plus) * 864e5).toISOString().slice(0, 10), [van, tot] = d?.season || [];
+  if (!h?.[0] || !h[1] || Math.abs(now - d.t) > 14 * 864e5 || van && iso < van || tot && iso > tot || plus && d.odd) return null;
+  return [atClock(now, h[0], plus), atClock(now, h[1], plus)];
 }
-/** Leest de pagina('s) van één skigebied. -> nieuwe data; gooit een fout als er iets niet klopt. */
+/**
+ * Zijn de liften nu open, volgens de gewone openingstijden? -> { s: 'vroeg' | 'open' | 'dicht', next: volgende opening (ms) of null, tot: sluittijd (ms) of null }
+ * Zonder gebied: van de eerste die opent tot de laatste die sluit. Kennen we de tijden van een gebied niet, dan telt de laatste sluiting in het dal en noemen we geen opening.
+ */
+export function opening(area, now = Date.now()) {
+  const k = `${area || ''}|${Math.floor(now / 60e3)}`; if (dayMemo[k]) return dayMemo[k];
+  const all = Object.keys(AREAS), l = area ? [area] : all, on = (x, p) => x.map(a => hoursOn(a, now, p)).filter(Boolean), H = on(l, 0), m = clock(now);
+  const shut = Math.max(...(H.length ? H : on(all, 0)).map(h => h[1])), first = p => { const x = on(l, p); return x.length ? Math.min(...x.map(h => h[0])) : null; };
+  const s = m > (isFinite(shut) ? clock(shut) : 17 * 60) ? 'dicht' : m < (H.length ? clock(first(0)) : 7 * 60) ? 'vroeg' : 'open';
+  if (Object.keys(dayMemo).length > 20) dayMemo = {};
+  return (dayMemo[k] = { s, next: s === 'dicht' ? first(1) : s === 'vroeg' ? first(0) : null, tot: H.length ? shut : null });
+}
+/** "morgen vanaf 07:30" of "vanaf 07:30"; leeg als we de opening niet weten. */
+export const openText = (o, now = Date.now()) => (!o.next ? '' : `${new Date(o.next).toDateString() === new Date(now).toDateString() ? '' : 'morgen '}vanaf ${hm(o.next)}`);
+/**
+ * Zegt deze pagina iets over de liften van nu? Na sluiting, 's nachts, en met een stand van gisteren, van morgen of van midden in de nacht niet:
+ * dan kan er van alles staan (nog open, alles op 0). De pagina gaf wel antwoord, dus dat telt als nagekeken, maar onze laatste stand blijft staan.
+ */
+function idle(s, mark, now) {
+  const a = Object.keys(AREAS).find(k => AREAS[k].lr === s.lr), van = mins((hoursOf(s.lr) || ['08:00'])[0]);
+  return !awake(s.lr, now) || opening(a, now).s === 'dicht' || mark > 0 && (!sameDay(mark, now) || clock(mark) < van - 120);
+}
+/** Leest de pagina('s) van één skigebied. -> nieuwe data, of de oude (ook null) als de pagina nu niets zegt; gooit een fout als er iets niet klopt. */
 async function readOwn(s, old, hand) {
+  const html = await native.page(s.kort || s.k), mark = B.herken(s.k, html);
+  if (mark == null) throw new Error('pagina onbekend');
+  if (idle(s, mark, Date.now())) return old || null;
   if (s.kort) {
-    const k = B.arenaKort(await native.page(s.kort), Date.now());
+    const k = B.arenaKort(html, Date.now());
     if (!k) throw new Error('korte pagina onleesbaar');
-    const now = Date.now(), cnt = JSON.stringify(k.open), last = big[s.k], same = !!old && new Date(old.t).toDateString() === new Date(now).toDateString();
+    const now = Date.now(), cnt = JSON.stringify(k.open), last = big[s.k], same = !!old && sameDay(old.t, now);
     if (same && old.sig === k.sig) return { ...old, t: now, stand: k.stand };
     // De grote pagina is 0,5 MB. Zijn de aantallen gelijk of ging het net mis, dan hooguit elk half uur (met de hand elke 5 min). t blijft dan staan: eerlijk over hoe oud het is.
     if (last && Math.abs(now - last.at) < (hand ? 5 : 30) * 60e3 && (last.bad || same && old.cnt === cnt)) { if (same) return old; throw new Error('straks weer'); }
@@ -65,7 +101,7 @@ async function readOwn(s, old, hand) {
     big[s.k].bad = false;
     return pack(s, items, { t: now, stand: k.stand, sig: k.sig, cnt });
   }
-  const now = Date.now(), p = B[s.k](await native.page(s.k), now);
+  const now = Date.now(), p = B[s.k](html, now);
   if (!p) throw new Error('pagina onleesbaar');
   return pack(s, p.items, { t: now, stand: p.stand });
 }
@@ -79,35 +115,35 @@ const sigOf = d => d && JSON.stringify([d.lifts, d.slopes, d.stand]);
 
 const tried = {};
 const busy = {};
-const MIN = 60e3;
+const MIN = 60e3, LONG = 15e3; // langer wachten op een klein bestand heeft geen zin
 /** Kortste tijd tussen twee keer ophalen. LiftRadar vraagt om hooguit één keer per uur per bestand: daar verandert ook de verversknop niets aan. */
 const gap = (key, hand) => { const s = SOURCES[key]; return OWN[key] ? (hand ? MIN : 9.5 * MIN) : /^lrd?_/.test(key) ? HOUR : hand ? MIN : s.every || HOUR; };
 const sameData = (a, b) => (a?.t && b?.t ? a.t >= b.t : JSON.stringify(a) === JSON.stringify(b));
-/** Eén bron ophalen als dat mag. -> { e: beste antwoord of null, r: 'nieuw' | 'zelfde' | 'wacht' (mag nog niet) | 'dicht' (gebied is dicht) | 'mislukt' | 'offline' } */
+/** Eén bron ophalen als dat mag. -> { e: beste antwoord of null, r: 'nieuw' | 'zelfde' | 'wacht' (mag nog niet) | 'dicht' (gebied is dicht: vanzelf niet, met de knop wel) | 'mislukt' | 'traag' (geen antwoord op tijd) | 'offline' | 'geen' (kan hier niet) } */
 function grab(key, hand) {
   if (busy[key]) return busy[key];
   const old = saved(key), now = Date.now(), s = SOURCES[key], o = OWN[key];
-  if (o && !native.canPage()) return Promise.resolve({ e: old, r: 'wacht' });
+  if (o && !native.canPage()) return Promise.resolve({ e: old, r: 'geen' });
   if (hand && !navigator.onLine) return Promise.resolve({ e: old, r: 'offline' }); // eerst zeggen wat er echt aan de hand is
-  if (o && !awake(o.lr, now)) return Promise.resolve({ e: old, r: 'dicht' });
+  if (o && !hand && !awake(o.lr, now)) return Promise.resolve({ e: old, r: 'dicht' });
   if (old && now - old.at < gap(key, hand) && now > old.at - HOUR) return Promise.resolve({ e: old, r: 'wacht' }); // klok een beetje teruggezet: niet opnieuw halen
   if (!navigator.onLine) return Promise.resolve({ e: old, r: 'offline' });
   if (Math.abs(now - (tried[key] || 0)) < (hand ? MIN : 5 * MIN)) return Promise.resolve({ e: old, r: 'mislukt' }); // net mislukt
   return busy[key] = (async () => {
     tried[key] = now;
-    const c = new AbortController(), t = setTimeout(() => c.abort(), 20000);
+    const c = new AbortController(), t = setTimeout(() => c.abort(), LONG);
     try {
       if (o) {
         const e = { at: Date.now(), data: await readOwn(o, old?.data, hand) };
-        try { localStorage.setItem(P + key, JSON.stringify(e)); } catch { /* vol */ }
+        keep(key, e);
         return { e, r: sigOf(old?.data) === sigOf(e.data) ? 'zelfde' : 'nieuw' };
       }
       const r = await fetch(s.url, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-cache' });
       if (!r.ok) throw new Error(r.status);
       const e = { at: Date.now(), data: s.pick(await r.json()) };
-      try { localStorage.setItem(P + key, JSON.stringify(e)); } catch { /* vol: dan alleen nu tonen */ }
+      keep(key, e);
       return { e, r: old && sameData(old.data, e.data) ? 'zelfde' : 'nieuw' };
-    } catch (x) { if (o) console.warn('bron', key, x.message); return { e: old, r: 'mislukt' }; } finally { clearTimeout(t); delete busy[key]; }
+    } catch (x) { if (o) console.warn('bron', key, x.message); return { e: old, r: c.signal.aborted ? 'traag' : 'mislukt' }; } finally { clearTimeout(t); delete busy[key]; }
   })();
 }
 /** Ophalen als het laatste antwoord oud genoeg is. Geeft altijd het beste wat er is. */
@@ -115,45 +151,69 @@ export const load = async key => (await grab(key)).e;
 export const loadAll = keys => Promise.all(keys.map(load));
 
 // ---------- verversknop ----------
-const GROUPS = { liften: liftKeys, lawine: () => ['avalanche'], stations: () => ['stations'], weer: () => ['meteo', 'vooruit', 'zon'] };
+const REST = ['avalanche', 'stations', 'meteo', 'vooruit', 'zon'], SLOW = LONG + 1000; // zo lang wacht de knop; een pagina van een skigebied mag daarna nog binnenkomen
+const keysOf = a => [...Object.keys(OWN).filter(k => OWN[k].lr === AREAS[a].lr), 'lrd_' + AREAS[a].lr, 'lr_' + AREAS[a].lr];
+const names = l => l.map(a => AREAS[a].n).join(', ').replace(/, ([^,]*)$/, ' en $1');
 let running = null;
 /**
  * Alles nu ophalen: liften, pisten, sneeuw, weer en lawinebericht. Vaker tikken mag: per bron hooguit één keer per minuut echt ophalen, LiftRadar één keer per uur per bestand.
- * -> { at, r: 'nieuw' | 'zelfde' | 'mislukt' | 'offline' (van de liftstatus), t: tijdstip van de liftstand, groups: { liften, lawine, stations, weer: zelfde woorden }, text: korte zin voor in beeld }.
- * area = alleen het tijdstip van dat gebied in de zin. Na afloop komt er 'firn.live' op window: app.js zet de nieuwe status dan op de kaart.
+ * -> { at, r, note, rest }. r van de liftstatus (van area, of van alle gebieden): 'nieuw' | 'zelfde' (er kwam een antwoord) | 'wacht' (nog niet opgehaald, mag straks) | 'mislukt' | 'traag' | 'offline'.
+ * note = wat er bij look() bij moet staan omdat er niet (overal) gekeken is; leeg als er gewoon een antwoord kwam. rest = hetzelfde soort woord voor sneeuw, weer en lawinebericht.
+ * Na afloop komt er 'firn.live' op window: app.js zet de nieuwe status dan op de kaart.
  */
 export async function refresh(area) {
-  const groups = await (running ||= (async () => {
+  const res = await (running ||= (async () => {
     try {
-      const out = {};
-      await Promise.all(Object.entries(GROUPS).map(async ([g, keys]) => {
-        const l = (await Promise.all(keys().map(k => grab(k, true)))).map(x => x.r);
-        out[g] = ['nieuw', 'offline', 'zelfde', 'wacht', 'dicht', 'mislukt'].find(r => l.includes(r)); // een deel gelukt telt als gelukt
-        if (out[g] === 'wacht' || out[g] === 'dicht') out[g] = 'zelfde';
+      const out = {}, late = [];
+      await Promise.all([...liftKeys(), ...REST].map(async k => {
+        let t; const g = grab(k, true), x = await Promise.race([g, new Promise(ok => { t = setTimeout(ok, SLOW, { r: 'traag' }); })]);
+        clearTimeout(t); out[k] = x.r; if (x.r === 'traag') late.push(g);
       }));
+      if (late.length) Promise.all(late).then(() => dispatchEvent(new Event('firn.live')));
       dispatchEvent(new Event('firn.live'));
       return out;
     } finally { running = null; }
   })());
-  const at = Date.now(), z = area ? resort(area) : null, t = z?.stand || statusAt(area), r = groups.liften, stand = t ? `stand van ${when(t)}` : 'nog geen stand';
-  const text = r === 'nieuw' ? `Bijgewerkt ${hm(at)}` : r === 'offline' ? `Geen internet, ${stand}` : r === 'mislukt' ? `Ophalen lukt nu niet, ${stand}`
-    : clock(at) > lastShut(at) ? `Liften zijn dicht, ${stand}` : `${groups.weer === 'nieuw' ? 'Weer bijgewerkt. Liften: niets nieuwers' : 'Bron heeft niets nieuwers'}, ${stand}`;
-  return { at, r, t, groups, text };
+  const at = Date.now(), best = l => ['nieuw', 'zelfde', 'traag', 'offline', 'mislukt'].find(r => l.some(k => res[k] === r)) || 'wacht';
+  const areas = area ? [area] : Object.keys(AREAS), by = Object.fromEntries(areas.map(a => [a, best(keysOf(a))])), is = (...w) => areas.filter(a => w.includes(by[a]));
+  const ok = is('nieuw', 'zelfde'), wait = is('wacht'), bad = is('mislukt', 'offline', 'traag'), r = ok.length ? (is('nieuw').length ? 'nieuw' : 'zelfde') : bad.length ? by[bad[0]] : 'wacht';
+  const again = Math.min(...wait.flatMap(a => keysOf(a)).map(k => (saved(k)?.at || at) + gap(k, true))), from = again - at > 90e3 ? ` weer vanaf ${hm(again)}` : ' straks weer';
+  const note = bad.length === areas.length ? { offline: 'Er is niets opgehaald.', mislukt: `Ophalen lukte niet om ${hm(at)}.`, traag: `Het internet is te traag, niet gelukt om ${hm(at)}.` }[r]
+    : wait.length === areas.length ? `Net al nagekeken,${from}.`
+      : [ok.length < areas.length && ok.length ? `Nu nagekeken: ${names(ok)}.` : '', bad.length ? `Niet gelukt: ${names(bad)}.` : '', wait.length ? `De rest kan${from}.` : ''].filter(Boolean).join(' ');
+  return { at, r, note, rest: best(REST) };
 }
+/** Wordt de liftstatus nu opgehaald? */
+export const loading = () => liftKeys().some(k => busy[k]);
 /** Oudste tijdstip van de liftstatus over alle gebieden, of van één gebied. */
 export function statusAt(area) {
   const l = (area ? [AREAS[area]] : Object.values(AREAS)).map(a => Math.max(saved('lrd_' + a.lr)?.data.t || 0, own(a.lr)?.t || 0)).filter(Boolean);
   return l.length ? Math.min(...l) : null;
 }
+/**
+ * Hoe vers is de liftstatus, in woorden. -> { k: 'nu' | 'dicht' | 'vroeg' | 'oud' | 'leeg', kop, sub, next, at, stand }
+ * at = wanneer er voor het laatst echt een antwoord van een bron kwam, stand = het tijdstip dat de bron eraan geeft, next = volgende opening als we die weten. Over meer gebieden telt de oudste.
+ */
+export function look(area, now = Date.now()) {
+  const l = (area ? [AREAS[area]] : Object.values(AREAS)).map(a => {
+    const d = saved('lrd_' + a.lr), z = saved('lr_' + a.lr), o = own(a.lr), k = Object.keys(OWN).find(q => OWN[q].lr === a.lr), t = d?.data.t || 0, lr = Math.min(d?.at ?? Infinity, z?.at ?? Infinity);
+    return !t && !o ? null : { at: Math.max(isFinite(lr) ? lr : 0, k && saved(k)?.at || 0), t: Math.max(t, o?.t || 0), stand: o && o.t >= t ? o.stand || o.t : t };
+  }).filter(Boolean), min = k => Math.min(...l.map(x => x[k])), net = navigator.onLine ? '' : 'Geen internet. ';
+  if (!l.length) return { k: 'leeg', kop: 'Nog geen liftstatus', sub: net ? 'Geen internet' : 'Tik om op te halen', at: null, stand: null };
+  const mis = area ? [] : Object.keys(AREAS).filter(a => !statusAt(a)), at = min('at'), stand = min('stand'), t = min('t'), o = opening(area, now), k = fresh(t, now, area) ? 'nu' : o.s === 'open' ? 'oud' : o.s, n = openText(o, now), next = n ? `Open ${n}` : '';
+  const lack = mis.length ? `. Niet binnen: ${names(mis)}` : '', sub = `${net}Nagekeken ${when(at, now)}, stand ${when(stand, now)}${lack}`;
+  return k === 'nu' ? { k, kop: `Nagekeken ${when(at, now)}`, sub: `${net}Liften, stand ${when(stand, now)}${lack}`, at, stand }
+    : { k, kop: k === 'dicht' ? 'Liften dicht' : k === 'vroeg' ? 'Liften nog dicht' : sameDay(t, now) ? 'Liftstatus is te oud' : 'Geen liftstatus van vandaag', sub, next: k === 'oud' ? '' : next, at, stand };
+}
 
 /**
- * Aantallen van één gebied, uit de nieuwste bron: zoals pickResort, met erbij lt (tijdstip van de liften en pisten), src (naam van de bron) en
+ * Aantallen van één gebied, uit de nieuwste bron: zoals pickResort, met erbij lt (tijdstip van de liften en pisten), at (wanneer Firn dat ophaalde), src (naam van de bron) en
  * stand (tijdstip dat het skigebied er zelf bij zet, null bij LiftRadar). Sneeuw en uren komen altijd van LiftRadar (t). null = nog niets.
  */
 export function resort(area) {
   const lr = AREAS[area].lr, d = saved('lr_' + lr)?.data, o = own(lr);
-  if (o && o.t >= (d?.t || 0)) return { ...d, ...o.tot, lt: o.t, src: o.src, stand: o.stand };
-  return d ? { ...d, lt: d.t, src: 'LiftRadar', stand: null } : null;
+  if (o && o.t >= (d?.t || 0)) return { ...d, ...o.tot, lt: o.t, at: o.at, src: o.src, stand: o.stand };
+  return d ? { ...d, lt: d.t, at: saved('lr_' + lr).at, src: 'LiftRadar', stand: null } : null;
 }
 
 // ---------- alleen bewaren wat de app toont ----------
@@ -162,7 +222,7 @@ export function pickResort(j) {
   const s = j.snow || {};
   const h = j.hours?.sessions?.find(x => x.kind === 'day');
   return {
-    t: Date.parse(j.fetched_at) || null, status: j.status, lifts: c(j.lifts), slopes: c(j.slopes), hours: h?.from ? [h.from, h.to] : null,
+    t: Date.parse(j.fetched_at) || null, status: j.status, lifts: c(j.lifts), slopes: c(j.slopes), hours: h?.from ? [h.from, h.to] : null, season: h?.starts || h?.ends ? [h.starts, h.ends] : null, odd: !!(h?.days || h?.varies || j.hours?.special_days?.length),
     snow: { top: s.mountain_cm ?? null, valley: s.valley_cm ?? null, fresh: s.fresh_cm ?? null, last: s.last_snowfall || null },
   };
 }
@@ -266,7 +326,7 @@ export function clash(lr, props) {
   const a = lrNumber(lr[1], lr[2]), b = runName(props).r.toLowerCase();
   return !!(a && b && !b.split(/[;,/ ]+/).includes(a));
 }
-/** Status per kaart-id: { [id]: { s, t, name, src, stand } }. Per lift en piste wint de nieuwste bron. */
+/** Status per kaart-id: { [id]: { s, t, at, name, src, stand } }. t = hoe oud de status is, at = wanneer Firn hem ophaalde. Per lift en piste wint de nieuwste bron. */
 export function statusMap(link, runs, lifts) {
   const out = {}, byId = {};
   for (const f of runs) byId[f.properties.id] = f.properties;
@@ -275,17 +335,17 @@ export function statusMap(link, runs, lifts) {
     for (const kind of ['lifts', 'slopes']) for (const id of new Set([...Object.keys(e?.data[kind] || {}), ...Object.keys(o?.[kind] || {})])) for (const k of link[kind][`${a.lr}/${id}`] || []) {
       const x = e?.data[kind][id], y = o?.[kind][id], mine = y && o.t >= et;
       if (kind === 'slopes' && byId[k] && clash(x || y, byId[k])) continue;
-      out[k] = mine ? { s: y[0], t: o.t, name: y[1], src: o.src, stand: o.stand } : { s: (x || y)[0], t: x ? et : o.t, name: (x || y)[1], src: x ? 'LiftRadar' : o.src, stand: x ? null : o.stand };
+      out[k] = mine ? { s: y[0], t: o.t, at: o.at, name: y[1], src: o.src, stand: o.stand } : { s: (x || y)[0], t: x ? et : o.t, at: x ? e.at : o.at, name: (x || y)[1], src: x ? 'LiftRadar' : o.src, stand: x ? null : o.stand };
     }
   }
   return out;
 }
-/** Is een liftstatus van dit moment nog bruikbaar als "nu"? Alleen dezelfde dag, hooguit 6 uur oud, en niet meer als het laatste gebied dicht is: bronnen laten liften daarna op open staan. */
-export function fresh(t, now = Date.now()) {
-  return recent(t, now) && clock(now) <= lastShut(now);
+/** Is een liftstatus van dit moment nog bruikbaar als "nu"? Alleen dezelfde dag, hooguit 6 uur oud, en niet meer als het gebied dicht is (zonder gebied: het laatste gebied): bronnen laten liften daarna op open staan. */
+export function fresh(t, now = Date.now(), area) {
+  return recent(t, now) && opening(area, now).s !== 'dicht';
 }
-/** Vandaag en hooguit 6 uur oud, ook 's avonds: voor sneeuwhoogte. */
-export const recent = (t, now = Date.now()) => !!t && now - t < 6 * HOUR && new Date(t).toDateString() === new Date(now).toDateString();
+/** Vandaag en hooguit 6 uur oud, ook 's avonds. */
+export const recent = (t, now = Date.now()) => !!t && now - t < 6 * HOUR && sameDay(t, now);
 const DAYS = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'], MON = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 export const hm = t => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 export const day = t => { const d = new Date(t); return `${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`; };

@@ -62,7 +62,11 @@ public class MainActivity extends Activity {
     private FrameLayout root;
     private WebView web;
     private DeviceCheck device;
-    private final Runnable onChange = () -> event("state");
+    private final Runnable onChange = () -> {
+        Updater.get(this).recordingChanged(); // geen installatie zolang er opgenomen wordt
+        event("state");
+    };
+    private final Runnable onUpdate = () -> js("window.onFirnUpdate&&window.onFirnUpdate()");
     private int[] insets = new int[4]; // boven, rechts, onder, links in px
     private String perms = "";
     private boolean pendingStart, pendingAuto, askStop, askGoOn;
@@ -104,6 +108,7 @@ public class MainActivity extends Activity {
         device = new DeviceCheck(this);
         web.addJavascriptInterface(new Bridge(this, device), "FirnNative");
         web.addJavascriptInterface(new MediaBridge(this), "FirnDeel"); // foto's en video's delen
+        web.addJavascriptInterface(new Updater.Js(this), "FirnUpdate");
         web.setWebViewClient(client());
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
@@ -298,6 +303,7 @@ public class MainActivity extends Activity {
         }
         Rec.visible(true); // de opname gaat weer elke seconde leveren
         Rec.listener = onChange;
+        Updater.get(this).listener = onUpdate;
         device.visible(true);
         shown = true;
     }
@@ -319,6 +325,7 @@ public class MainActivity extends Activity {
         if (openDay != null) js("location.hash='dag/" + openDay + "'");
         openDay = null;
         if (askStop) confirmStop();
+        Updater.get(this).resumed(); // na "apps installeren" aanzetten: verder
     }
 
     @Override protected void onStop() {
@@ -369,6 +376,7 @@ public class MainActivity extends Activity {
         if (stopDialog != null) stopDialog.dismiss();
         if (Rec.fixes == onFix) endNavigation();
         if (Rec.listener == onChange) Rec.listener = null;
+        if (Updater.get(this).listener == onUpdate) Updater.get(this).listener = null;
         if (web != null) {
             root.removeView(web);
             web.destroy();

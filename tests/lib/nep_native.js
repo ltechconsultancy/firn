@@ -37,6 +37,56 @@
       return S({ ok: true });
     },
   };
+  // ---- updateknop: window.FirnUpdate, zie Updater.java. Alleen met update: { release, ... } in de opties.
+  // release = wat er te vinden is (null = niets nieuws), known = al eerder gevonden, fail = reden na het downloaden,
+  // allowed: false = apps installeren staat uit (zet het aan en roep window.__updateResume()), install: 'cancelled' | 'ok'.
+  if (F.update) {
+    const C = F.update, u = { status: 'idle', msg: null, release: C.known ? C.release : null, done: 0 };
+    let timer = 0, lastAuto = 0, lastManual = 0;
+    const tell = () => setTimeout(() => window.onFirnUpdate?.());
+    const set = (status, msg = null) => { u.status = status; u.msg = msg; tell(); };
+    const ok = reason => { tell(); return S(reason ? { ok: false, reason } : { ok: true }); };
+    const install = () => {
+      if (rec) { u.msg = 'recording'; return ok('recording'); }
+      if (C.allowed === false) { set('permission'); return S({ ok: false, reason: 'permission' }); }
+      set('confirm');
+      if (C.install === 'cancelled') setTimeout(() => set('ready', 'cancelled'), 150);
+      return ok();
+    };
+    window.__updateResume = () => { if (u.status === 'permission') { if (C.allowed === false) { u.msg = 'permission_off'; tell(); } else install(); } };
+    window.FirnUpdate = {
+      info: () => S({ version: '0.3.0', ...u, metered: !!C.metered, recording: !!rec, auto: A.on }),
+      check: manual => {
+        log.push(['updateCheck', manual]);
+        const t = now(), before = u.status;
+        if (['checking', 'downloading', 'installing', 'confirm', 'permission'].includes(before)) return S({ ok: false, reason: 'busy' });
+        if (manual ? t - lastManual < 60e3 : t - Math.max(lastAuto, lastManual) < 86400e3) return S({ ok: false, reason: 'wacht' });
+        if (C.online === false) { if (manual) set(u.status, 'offline'); return S({ ok: false, reason: 'offline' }); }
+        manual ? (lastManual = t) : (lastAuto = t);
+        const kept = manual ? null : u.msg;
+        set('checking', kept);
+        setTimeout(() => { u.release = C.release || null; set(C.release && before === 'ready' ? 'ready' : 'idle', manual ? (C.release ? null : 'none') : kept); }, 100);
+        return S({ ok: true });
+      },
+      download: () => {
+        log.push(['updateDownload']);
+        if (rec) { set(u.status, 'recording'); return S({ ok: false, reason: 'recording' }); }
+        u.done = 0; set('downloading');
+        let n = 0;
+        timer = setInterval(() => {
+          u.done = Math.round(u.release.size * Math.min(1, ++n / (C.steps || 4))); tell();
+          if (n < (C.steps || 4)) return;
+          clearInterval(timer);
+          if (C.fail) return set('idle', C.fail);
+          u.status = 'ready'; install();
+        }, C.stepMs || 100);
+        return S({ ok: true });
+      },
+      cancel: () => { log.push(['updateCancel']); clearInterval(timer); set('idle', 'stopped'); return S({ ok: true }); },
+      install: () => { log.push(['updateInstall']); return install(); },
+      allow: () => { log.push(['updateAllow']); return S({ ok: true }); },
+    };
+  }
   // ---- delen: window.FirnDeel, zie MediaBridge.java. __files: wat er naar Android ging; __enc: nep-encoder voor de terugval (zie tests/delen.test.mjs)
   if (!F.noDeel) {
     const files = (window.__files = []), bin = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));

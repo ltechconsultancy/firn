@@ -27,7 +27,7 @@ export function show(el) {
     <p style="margin-top:8px"><b>Kaartsoftware:</b> MapLibre GL JS (BSD)</p>`)}
   <button class="btn choice" data-act="toestel"><span>Toestelcheck<span class="small">Wat werkt er op dit toestel?</span></span>${I.next}</button>
   ${update.slot()}
-  <p class="small">Firn ${native.state().version || '0.3.3'}. Privé, zonder account. Je sporen blijven op deze telefoon.</p></div>`;
+  <p class="small">Firn ${native.state().version || '0.3.4'}. Privé, zonder account. Je sporen blijven op deze telefoon.</p></div>`;
   update.sync();
 }
 export const acts = { back: () => history.length > 1 ? history.back() : go('kaart'), toestel: () => go('toestel') };

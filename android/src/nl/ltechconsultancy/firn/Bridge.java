@@ -50,7 +50,9 @@ final class Bridge {
                     .put("t", l.getTime()).put("lat", l.getLatitude()).put("lon", l.getLongitude())
                     .put("alt", n(l.hasAltitude() ? l.getAltitude() : null))
                     .put("speed", n(l.hasSpeed() ? (double) l.getSpeed() : null))
-                    .put("acc", n(l.hasAccuracy() ? (double) l.getAccuracy() : null)));
+                    .put("acc", n(l.hasAccuracy() ? (double) l.getAccuracy() : null))
+                    .put("dir", n(l.hasBearing() ? (double) l.getBearing() : null))
+                    .put("dirAcc", n(l.hasBearingAccuracy() ? (double) l.getBearingAccuracyDegrees() : null)));
             SensorManager sm = a.getSystemService(SensorManager.class);
             o.put("baro", sm != null && sm.getDefaultSensor(Sensor.TYPE_PRESSURE) != null);
             o.put("perm", new JSONObject().put("location", Rec.fine(a)).put("notify", Rec.notifyOk(a))
@@ -65,6 +67,7 @@ final class Bridge {
                     .put("day", n(Rec.day(a)))
                     .put("sensor", sm != null && sm.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION) != null));
             o.put("navigating", Rec.navigating);
+            o.put("approach", Rec.goal != null);
             o.put("voice", Speak.get(a).voice());
             o.put("version", BuildInfo.VERSION);
             return o.toString();
@@ -141,6 +144,17 @@ final class Bridge {
         return OK;
     }
 
+    /**
+     * Kijkrichting aan of uit. Aan: window.onFirnCompass(graden vanaf het echte noorden, hoeveel graden het ernaast kan zitten), hooguit 15 keer
+     * per seconde en minstens elke seconde. Scherm uit = vanzelf stil. reason: none (geen kompas in deze telefoon).
+     */
+    @JavascriptInterface public String compass(boolean on, double lat, double lon) {
+        if (!a.pageOk) return FAIL;
+        if (on && Compass.sensor(a.getSystemService(SensorManager.class)) == null) return result("none");
+        a.runOnUiThread(() -> a.compass(on, lat, lon));
+        return OK;
+    }
+
     // ------------------------------------------------------------------ weergave
 
     /** {"mode":"auto|light|dark","dark":bool}. dark = wat Android nu aanhoudt; bij auto is dat de telefoon. Daarna window.onFirnTheme(dark) bij elke wissel. */
@@ -201,8 +215,30 @@ final class Bridge {
         if (reason != null) return result(reason);
         if (on) Speak.get(a).warm();
         else Speak.get(a).stop();
-        Rec.navigate(on);
+        Rec.navigate(a, on);
         a.runOnUiThread(a::navigating);
+        return OK;
+    }
+
+    /**
+     * Op weg naar het begin: {"lat","lon","label","until"} (until = ms, daarna stopt het vanzelf). Metingen via window.onFirnFix, ver weg
+     * om de paar minuten en dichtbij elke seconde, ook met het scherm uit. Start geen opname; dat doet navigate(true) bij het begin.
+     */
+    @JavascriptInterface public String approach(String json) {
+        if (!a.pageOk || json == null) return FAIL;
+        try {
+            JSONObject o = new JSONObject(json);
+            String reason = Rec.approach(a, new Way.Goal(o.getDouble("lat"), o.getDouble("lon"), o.optString("label"), o.getLong("until")));
+            if ("permission".equals(reason)) a.runOnUiThread(a::askLocation); // zonder daarna op te nemen
+            if (reason != null) return result(reason);
+        } catch (JSONException e) {
+            return FAIL;
+        }
+        Speak.get(a).warm();
+        a.runOnUiThread(() -> {
+            a.navigating();
+            a.askNotificationsOnce();
+        });
         return OK;
     }
 

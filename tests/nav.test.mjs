@@ -1,18 +1,19 @@
 // Schermen van de navigatie. Draaien: node --test tests/nav.test.mjs
-import test, { before, after } from 'node:test';
+import test, { before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, open, ready, NOW } from './lib/app.mjs';
 import { ride } from './lib/rit.mjs';
 let b;
 before(async () => { b = await launch(); });
 after(async () => b.close());
+afterEach(async () => { for (const c of b?.contexts() || []) await c.close(); }); // open pagina's blijven tekenen en maken de volgende test traag
 const PENKEN = { latitude: 47.1705, longitude: 11.8006, accuracy: 5 };
 const idle = { tracks: [], recording: null };
 const nav = (p, f, a) => p.evaluate(`import('/js/nav.js').then(n => (${f})(n, n._s, ${JSON.stringify(a ?? null)}))`);
 const card = (p, k, n) => p.evaluate(([k, n]) => Promise.all([import('/js/kaart.js'), import('/js/data.js')]).then(([x, d]) => x.openItem(d.D[k].find(f => f.properties.n === n).properties.id, true)), [k, n]);
 const log = p => p.evaluate(() => window.__log.splice(0));
 const toast = (p, t) => p.waitForFunction(t => !document.querySelector('#toast').hidden && document.querySelector('#toast').textContent.includes(t), t);
-const start = async (o = {}) => { const s = await open(b, { native: idle, geo: PENKEN, ...o }); await ready(s.page); await s.page.waitForFunction(() => /stand \d|stand gisteren/.test(document.querySelector('.low').textContent)); return s; };
+const start = async (o = {}) => { const s = await open(b, { native: idle, geo: PENKEN, ...o }); await ready(s.page); await s.page.waitForFunction(() => /stand \d|stand gisteren/.test(document.querySelector('.low').textContent), null, { timeout: 90000 }); return s; };
 const bring = async (p, k, n) => { await card(p, k, n); await p.click('#sheet [data-do=here]'); await p.waitForSelector('.nv-start, .nv-why', { timeout: 30000 }); };
 
 test('van kaartje naar route: resultaat, niveau, status en grootte van de knoppen', async () => {
@@ -52,8 +53,8 @@ test('waarheen: dal, wc, hut, zoeken en een ander beginpunt', async () => {
   await p.click('[data-do=base]'); await p.waitForSelector('.nv-start'); await p.click('[data-do=close]');
   for (const k of ['wc', 'hut']) { await openIt(); await p.click(`[data-do=${k}]`); await p.waitForSelector('.nv-start, .nv-plan p'); await p.click('[data-do=close]'); }
   await openIt(); await p.click('[data-do=search]'); await p.fill('#q', 'horberg'); await p.click('#res button'); await p.waitForSelector('.nv-start');
-  await p.click('[data-do=from]'); await p.fill('#q', 'knorren'); await p.click('#res button'); await p.waitForFunction(() => /Vanaf .*Knorren/.test(document.querySelector('.nv-from')?.textContent));
-  await p.click('[data-do=start]'); await toast(p, 'Starten kan als je bij'); assert.equal(await nav(p, 'n => n.underway()'), false);
+  await p.click('[data-do=from]'); await p.fill('#q', '6er knorren'); await p.click('#res button'); await p.waitForFunction(() => /Vanaf .*Knorren/.test(document.querySelector('.nv-from')?.textContent));
+  assert.equal(await nav(p, '(n, s) => s.from.to.at'), 'bottom', 'een lift als begin = het onderstation');
   await p.click('[data-do=from]'); await p.click('[data-act=mine]'); await p.waitForFunction(() => /mijn plek/.test(document.querySelector('.nv-from')?.textContent));
   assert.deepEqual(errors, []);
 });
@@ -65,10 +66,12 @@ test('geen gps-toestemming: starten legt uit wat er moet', async () => {
   await toast(p, 'toestemming'); assert.equal(await nav(p, 'n => n.underway()'), false);
 });
 
-test('buiten het skigebied: geen route verzinnen', async () => {
+test('in het dal, niet bij een lift: zelf een begin voorstellen, en dat kun je wijzigen', async () => {
   const { page: p } = await start({ geo: { latitude: 47.21, longitude: 11.70, accuracy: 5 } });
-  await bring(p, 'lifts', 'Penkenbahn');
-  assert.match(await p.textContent('.nv-why'), /te ver van een piste/); assert.ok(await p.locator('.nv-body [data-do=from]').count());
+  await bring(p, 'lifts', '6er Knorren'); await p.waitForSelector('.nv-start');
+  assert.match(await p.textContent('.nv-body'), /Je bent niet bij een piste of lift\. Een goed begin is .+ in .+ hemelsbreed\./); assert.match(await p.textContent('.nv-nums'), /vanaf de lift/);
+  const was = await p.textContent('.nv-from'); await p.click('[data-do=from]'); await p.waitForSelector('[data-do=pick]'); const l = p.locator('[data-do=pick]'); assert.ok(await l.count() > 1); await l.nth(1).click(); await p.waitForFunction(w => document.querySelector('.nv-from').textContent !== w, was); await p.waitForSelector('.nv-start');
+  await p.click('.nv-start'); await p.waitForSelector('.nv-maps'); assert.equal(await nav(p, 'n => n.underway()'), true);
 });
 
 test('gesimuleerde rit: elke afslag op tijd, spraak en trillen, ook met het scherm uit, tot aan de aankomst', async () => {
@@ -187,7 +190,7 @@ test('niet vanzelf verder als er iets niet klopt: dan staat de route klaar', asy
   const D0 = Date.parse('2026-12-25T00:20:00+01:00');
   for (const [n, o, at, wat] of [
     ['liften dicht', { now: NOW + 11 * 3600e3 }, 6e4, 'klaar'], ['plek onnauwkeurig', { geo: { ...PENKEN, accuracy: 900 } }, 6e4, 'klaar'], ['na middernacht', { now: D0 }, 30 * 6e4, 'klaar'],
-    ['buiten het gebied', { geo: { latitude: 51.28, longitude: 6.05, accuracy: 10 } }, 6e4, 'geen'], ['langer dan 2 uur geleden', {}, 3 * 3600e3, 'niets']]) {
+    ['buiten het gebied', { geo: { latitude: 51.28, longitude: 6.05, accuracy: 10 } }, 6e4, 'klaar'], ['langer dan 2 uur geleden', {}, 3 * 3600e3, 'niets']]) {
     const { page: p, errors, ctx } = await open(b, { native: idle, geo: PENKEN, ...o, ls: { nav: { dest: FINK, at: (o.now || NOW) - at } } }); await ready(p);
     if (wat === 'niets') { await p.waitForTimeout(1500); assert.equal(await p.locator('.nv').count(), 0, n); } else {
       await p.waitForSelector(wat === 'klaar' ? '.nv-start' : '.nv-why', { timeout: 30000 }); await p.waitForTimeout(600); assert.match(await p.textContent('.nv-head'), /Finkenberg/); if (wat === 'klaar') await toast(p, 'Tik op Start');
@@ -204,4 +207,70 @@ test('mijn beginpunt: het dalstation waar de opname van vandaag begon', async ()
   const l = await p.evaluate(id => import('/js/data.js').then(d => ({ n: d.D.byId[id].properties.n, c: d.D.byId[id].geometry.coordinates })), r.to.lift);
   const d = Math.min(...l.c.map(c => Math.hypot((c[0] - first[2]) * 75700, (c[1] - first[1]) * 111195))); console.log('beginpunt', l.n, Math.round(d) + ' m van de eerste meting');
   assert.equal(r.label, 'Mijn beginpunt'); assert.ok(d < 1500); assert.deepEqual(errors, []);
+});
+
+// ---------- aanloop: starten waar je ook bent ----------
+/** Metingen achter elkaar, met de klok mee. f: [lon, lat, speed, alt]. hidden = scherm uit. */
+const feed = (p, F, t0, o = {}) => p.evaluate(async ([F, t0, o]) => {
+  const D0 = Date.now, h = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden'); let i = 0; if (o.hidden) Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
+  for (const [lon, lat, speed, alt] of F) { const t = t0 + i++ * (o.dt || 1000); Date.now = () => t; window.onFirnFix?.({ t, lon, lat, speed, alt, acc: 6 }); if (i % 100 === 0) await new Promise(r => setTimeout(r)); }
+  Date.now = D0; if (o.hidden) { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); } return h && i;
+}, [F, t0, o]);
+const line = (a, b, v, z0 = 600, z1 = 600, dt = 1) => { const d = Math.hypot((a[0] - b[0]) * 75700, (a[1] - b[1]) * 111195), n = Math.max(1, Math.round(d / v / dt)); return [...Array(n + 1)].map((_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, v, z0 + (z1 - z0) * i / n]); };
+const stay = (a, n) => Array(n).fill([a[0], a[1], .2, 600]), calls = async p => p.evaluate(() => window.__log.filter(l => ['approach', 'navigate', 'start', 'say'].includes(l[0])));
+const DORP = [11.87, 47.22], HOTEL = { geo: { latitude: DORP[1], longitude: DORP[0], accuracy: 5 } }, rec = p => p.evaluate(() => JSON.parse(window.FirnNative.state()).recording);
+const klaar = async (o = {}, doel = '6er Knorren') => { const s = await start({ ...HOTEL, ...o }); await bring(s.page, 'lifts', doel); await s.page.waitForSelector('.nv-start'); return s; };
+
+test('aanloop vanaf 3 km: rijden, lopen, aankomen met het scherm uit; pas dan de opname en de eerste aanwijzing', async () => {
+  const { page: p, errors, ctx } = await klaar(); await p.click('.nv-start'); await p.waitForSelector('.nv-maps'); const c = await nav(p, '(n, s) => s.way.c');
+  assert.match(await p.textContent('.nv-top'), /Naar het begin/); assert.match(await p.textContent('.nv-left'), /vanaf de lift/); assert.equal((await p.getAttribute('.nv-maps', 'href')).split('destination=')[1], `${c[1].toFixed(5)},${c[0].toFixed(5)}`); assert.ok(!(await p.getAttribute('.nv-maps', 'href')).includes(String(DORP[1])), 'eigen plek gaat niet mee');
+  let l = await calls(p); assert.equal(l.filter(x => x[0] === 'approach').length, 1); assert.ok(!l.some(x => x[0] === 'navigate' && x[1] || x[0] === 'start')); assert.equal(await rec(p), false, 'nog geen opname');
+  assert.deepEqual(l.filter(x => x[0] === 'say').map(x => x[1].replace(/bij .*/, 'bij X')), ['Navigatie staat klaar. Begin bij X']);
+  const half = [(DORP[0] + c[0]) / 2, (DORP[1] + c[1]) / 2]; await feed(p, line(DORP, half, 14), NOW); assert.match(await p.textContent('.nv-top'), /km|m/); assert.ok(await p.isVisible('.nv-maps')); assert.ok(await p.evaluate("import('/js/app.js').then(a => a._map().getSource('nav-w').serialize().data.features.length === 2)"), 'stippellijn');
+  l = await calls(p); assert.equal(l.filter(x => x[0] === 'say').length, 1, 'onderweg stil, geen van de route af'); assert.equal(await nav(p, '(n, s) => !!s.way && !s.stuck'), true);
+  const n = c.map((v, i) => v + (half[i] - v) * .1); await feed(p, [...line(half, n, 14), ...line(n, c, 1.4), ...stay(c, 30)], NOW + 200e3, { hidden: true });
+  l = await calls(p); assert.equal(l.filter(x => x[0] === 'navigate' && x[1]).length, 1, 'één keer over naar de route'); assert.equal(await rec(p), true, 'opname vanaf het begin'); assert.match(l.filter(x => x[0] === 'say').map(x => x[1])[1], /^Neem /);
+  assert.equal(await nav(p, '(n, s) => !s.way && s.mode === "go" && !s.t.off'), true); await p.waitForFunction(() => !document.querySelector('.nv-maps')); assert.deepEqual(errors, []); await ctx.close();
+});
+test('aanloop vanuit Nederland en zonder gps: starten kan, en het staat er eerlijk', async () => {
+  const s = await klaar({ geo: { latitude: 51.28, longitude: 6.05, accuracy: 10 } }), p = s.page; await p.click('.nv-start'); await p.waitForSelector('.nv-maps'); await feed(p, [[6.05, 51.28, 0, 30]], NOW);
+  await p.waitForFunction(() => /6\d\d ?km/.test(document.querySelector('.nv-d').textContent)); const w = await p.evaluate(() => { const e = document.querySelector('.nv-d'), i = e.querySelector('i').getBoundingClientRect(); return i.right <= innerWidth - 14; }); assert.ok(w, 'past in beeld'); assert.deepEqual(s.errors, []); await s.ctx.close();
+  const g = await klaar({ geo: null }), q = g.page; assert.match(await q.textContent('.nv-body'), /Je plek is niet gevonden\. Een logisch begin is/); await q.click('.nv-start'); await q.waitForSelector('.nv-top'); assert.match(await q.textContent('.nv-d'), /Gps.*zoeken/);
+  await feed(q, [[...DORP, 0, 600]], NOW + 5e3); await q.waitForFunction(() => /km|m/.test(document.querySelector('.nv-d i').textContent) && /hemelsbreed/.test(document.querySelector('.nv-to').textContent)); await g.ctx.close();
+});
+test('halverwege instappen: verder vanaf die stap; andere lift: nieuwe route', async () => {
+  const s = await klaar(), p = s.page; await p.click('.nv-start'); await p.waitForSelector('.nv-maps'); const r = await nav(p, '(n, s) => s.r.steps.map(q => ({ type: q.type, i: q.i, c: q.coords, m: q.m, label: q.label }))'), mid = r.filter(q => q.type === 'lift' && q.i > 0)[0] || r[0];
+  const F = mid.c.slice(1).flatMap((c, i) => line(mid.c[i], c, 5, mid.c[i][2], c[2])); await feed(p, F.slice(0, 100), NOW);
+  assert.equal(await nav(p, '(n, s) => s.way ? -1 : s.t.step'), mid.i, 'op de lift midden in de route'); assert.ok(!(await calls(p)).some(x => /Nieuwe route|van de route/.test(x[1])), 'gewoon verder'); assert.deepEqual(s.errors, []); await s.ctx.close();
+  const z = await klaar(), q = z.page; await q.click('.nv-start'); await q.waitForSelector('.nv-maps');
+  const o = await nav(q, "(n, s) => import('/js/route.js').then(N => import('/js/geo.js').then(g => { const on = new Set(s.r.steps.flatMap(x => x.ids)), l = N.graph().lifts.find(l => !on.has(l.id) && l.a === 'mayrhofen' && l.x.length && Math.hypot(l.x.at(-1) - l.x[0], l.y.at(-1) - l.y[0]) > 900 && N.route({ from: { lift: l.id, at: 'top' }, to: s.dest.to }).ok); return { a: [g.toLon(l.x[0]), g.toLat(l.y[0])], b: [g.toLon(l.x.at(-1)), g.toLat(l.y.at(-1))], za: l.zb, zb: l.zt, label: l.label }; }))");
+  await feed(q, line(o.a, o.b, 5, o.za, o.zb).slice(0, 110), NOW); const said = (await calls(q)).filter(x => x[0] === 'say').map(x => x[1]); assert.equal(await nav(q, '(n, s) => !s.way'), true, o.label); assert.equal(said.filter(x => /^Nieuwe route\./.test(x)).length, 1, said.join(' | ')); assert.equal(await nav(q, '(n, s) => s.r.steps[0].type === "lift" && !s.t.off && s.t.step === 0'), true, 'je hangt in de eerste stap'); assert.deepEqual(z.errors, []); await z.ctx.close();
+});
+test('stoplicht naast het dalstation: weer weg is geen van de route af', async () => {
+  const { page: p, errors, ctx } = await klaar(); await p.click('.nv-start'); await p.waitForSelector('.nv-maps'); const c = await nav(p, '(n, s) => s.way.c'); await feed(p, stay(c, 40), NOW); assert.equal(await nav(p, '(n, s) => !s.way'), true);
+  await feed(p, line(c, DORP, 13), NOW + 60e3); assert.equal(await nav(p, '(n, s) => !!s.way && !s.stuck'), true, 'terug in de aanloop'); assert.ok(!(await calls(p)).some(x => /van de route af|naast de piste|Nieuwe route/.test(x[1]))); assert.deepEqual(errors, []); await ctx.close();
+});
+test('aanloop na herstart: gaat verder, ook na 5 uur, maar niet de volgende dag', async () => {
+  const s = await klaar({ now: NOW - 2.5 * 3600e3 }), p = s.page; await p.click('.nv-start'); await p.waitForSelector('.nv-maps'); const o = await p.evaluate(() => JSON.parse(localStorage.getItem('nav'))); assert.equal(o.way, true); const label = await nav(p, '(n, s) => s.way.label'); await s.ctx.close();
+  const t = await open(b, { native: idle, ...HOTEL, now: o.at + 5 * 3600e3, ls: { nav: o } }), q = t.page; await ready(q); await q.waitForSelector('.nv-maps', { timeout: 30000 }); await toast(q, 'Navigeren gaat verder'); assert.equal(await nav(q, '(n, s) => s.way.label'), label); assert.ok(!(await calls(q)).some(x => x[0] === 'say'), 'niets opnieuw voorgelezen'); assert.deepEqual(t.errors, []); await t.ctx.close();
+  const u = await open(b, { native: idle, ...HOTEL, now: o.at + 26 * 3600e3, ls: { nav: o } }); await ready(u.page); await u.page.waitForTimeout(1500); assert.equal(await u.page.locator('.nv').count(), 0); await u.ctx.close();
+});
+test('avond: bewaren voor morgen, en de volgende ochtend staat hij klaar; toch starten stopt vanzelf', async () => {
+  const eve = NOW + 11 * 3600e3, s = await klaar({ now: eve }), p = s.page; assert.match(await p.textContent('.nv-two'), /Bewaar voor morgen.*Start nu/s); for (const e of await p.locator('.nv-two .btn').all()) assert.ok((await e.boundingBox()).height >= 48);
+  await p.click('[data-do=later]'); await toast(p, 'Morgen staat je route klaar'); assert.equal(await p.locator('.nv').count(), 0); assert.ok(!(await calls(p)).some(x => x[0] === 'approach'), 'geen gps aan');
+  await p.click('.side [data-act=nav]'); await p.waitForSelector('[data-do=saved]'); assert.match(await p.textContent('[data-do=saved]'), /Knorren.*Bewaard voor morgen/s); await p.click('#modal [data-act=close]'); const o = await p.evaluate(() => JSON.parse(localStorage.getItem('nav'))); await s.ctx.close();
+  const t = await open(b, { native: idle, ...HOTEL, now: NOW + 21.5 * 3600e3, ls: { nav: o } }), q = t.page; await ready(q); await q.waitForSelector('.nv-start', { timeout: 30000 }); await toast(q, 'staat klaar'); assert.match(await q.textContent('.nv-head'), /Knorren/); assert.equal(await nav(q, 'n => n.underway()'), false);
+  await q.click('.nv-start'); await q.waitForSelector('.nv-maps'); assert.deepEqual(t.errors, []); await t.ctx.close();
+  const u = await klaar({ now: eve }), r = u.page; await r.click('.nv-start'); await r.waitForSelector('.nv-maps'); const until = (await calls(r)).find(x => x[0] === 'approach')[1].until; assert.ok(until <= eve + 3.1 * 3600e3, 'niet de hele nacht'); await r.evaluate(() => window.__shift(3.2 * 3600e3)); await toast(r, 'niet bij het begin gekomen'); assert.ok((await calls(r)).some(x => x[0] === 'navigate' && !x[1])); assert.ok(await r.evaluate(() => JSON.parse(localStorage.getItem('nav')).next)); await u.ctx.close();
+});
+test('snelknoppen thuis: geen doodlopende melding', async () => {
+  for (const o of [{ geo: { latitude: 51.28, longitude: 6.05, accuracy: 10 } }, { geo: null }]) {
+    const { page: p, errors, ctx } = await start(o);
+    for (const k of ['hut', 'wc', 'dal']) { await p.click('.side [data-act=nav]'); await p.click(`[data-do=${k}]`); await p.waitForSelector('[data-do=pick]', { timeout: 20000 }); assert.ok(await p.locator('[data-do=pick]').count() > 5); await p.locator('[data-do=pick]').first().click(); await p.waitForSelector('.nv-start', { timeout: 20000 }); await p.click('.nv-start'); await p.waitForSelector('.nv-maps'); await p.click('[data-do=ask]'); await p.click('[data-do=stop]'); }
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+test('toestemming gegeven na de tik op Start: gaat vanzelf door', async () => {
+  const { DEVICE } = await import('./lib/app.mjs'), { page: p, ctx } = await klaar({ native: { ...idle, device: { ...DEVICE, perm: { location: false, notify: true } } } }); await p.click('.nv-start'); await toast(p, 'toestemming');
+  await p.evaluate(() => { window.__firn.device.perm.location = true; window.onFirnEvent({ type: 'permission' }); }); await p.waitForSelector('.nv-maps'); await ctx.close();
 });

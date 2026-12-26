@@ -63,9 +63,11 @@ public class MainActivity extends Activity {
     private FrameLayout root;
     private WebView web;
     private DeviceCheck device;
+    private Compass compass;
     private final Runnable onChange = () -> {
         Updater.get(this).recordingChanged(); // geen installatie zolang er opgenomen wordt
         event("state");
+        if (Rec.fixes != null && !Rec.navigating) navigating(); // aanloop vanzelf afgelopen
     };
     private final Runnable onUpdate = () -> js("window.onFirnUpdate&&window.onFirnUpdate()");
     private int[] insets = new int[4]; // boven, rechts, onder, links in px
@@ -109,7 +111,8 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) s.setAlgorithmicDarkeningAllowed(false);
         web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
 
-        device = new DeviceCheck(this);
+        compass = new Compass(this, (h, err) -> js(String.format(Locale.ROOT, "window.onFirnCompass&&window.onFirnCompass(%.1f,%d)", h, err)));
+        device = new DeviceCheck(this, compass);
         web.addJavascriptInterface(new Bridge(this, device), "FirnNative");
         web.addJavascriptInterface(new MediaBridge(this), "FirnDeel"); // foto's en video's delen
         web.addJavascriptInterface(new Updater.Js(this), "FirnUpdate");
@@ -161,6 +164,7 @@ public class MainActivity extends Activity {
                 pageOk = own(Uri.parse(url));
                 if (!pageOk) v.stopLoading();
                 device.set(false);
+                compass.want(Compass.MAP, false);
                 endNavigation(); // de nieuwe pagina vraagt er zelf weer om
             }
 
@@ -304,6 +308,12 @@ public class MainActivity extends Activity {
                 insets[0] / d, insets[1] / d, insets[2] / d, insets[3] / d));
     }
 
+    /** Kijkrichting voor de stip op de kaart: aan of uit, met de plek voor het echte noorden. */
+    void compass(boolean on, double lat, double lon) {
+        compass.place(lat, lon);
+        compass.want(Compass.MAP, on);
+    }
+
     void keepScreenOn(boolean on) {
         if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -319,6 +329,7 @@ public class MainActivity extends Activity {
         Rec.listener = onChange;
         Updater.get(this).listener = onUpdate;
         device.visible(true);
+        compass.visible(true);
         shown = true;
     }
 
@@ -345,6 +356,7 @@ public class MainActivity extends Activity {
     @Override protected void onStop() {
         shown = false;
         device.visible(false);
+        compass.visible(false);
         Rec.visible(false);
         if (!Rec.navigating) sleep();
         super.onStop();
@@ -363,11 +375,13 @@ public class MainActivity extends Activity {
     private boolean shown;
     private final Rec.Fixes onFix = l -> {
         // tijd en plek van de meting zelf, op de main thread
-        js(String.format(Locale.ROOT, "window.onFirnFix&&window.onFirnFix({t:%d,lat:%.7f,lon:%.7f,alt:%s,speed:%s,acc:%s})",
+        js(String.format(Locale.ROOT, "window.onFirnFix&&window.onFirnFix({t:%d,lat:%.7f,lon:%.7f,alt:%s,speed:%s,acc:%s,dir:%s,dirAcc:%s})",
                 l.getTime(), l.getLatitude(), l.getLongitude(),
                 l.hasAltitude() ? String.format(Locale.ROOT, "%.1f", l.getAltitude()) : "null",
                 l.hasSpeed() ? String.format(Locale.ROOT, "%.2f", l.getSpeed()) : "null",
-                l.hasAccuracy() ? String.format(Locale.ROOT, "%.1f", l.getAccuracy()) : "null"));
+                l.hasAccuracy() ? String.format(Locale.ROOT, "%.1f", l.getAccuracy()) : "null",
+                l.hasBearing() ? String.format(Locale.ROOT, "%.1f", l.getBearing()) : "null",
+                l.hasBearingAccuracy() ? String.format(Locale.ROOT, "%.0f", l.getBearingAccuracyDegrees()) : "null"));
     };
 
     /** Bij aan- of uitzetten. Aan: de pagina loopt door met het scherm uit, dus ook haar proces niet laten opruimen. */
@@ -381,7 +395,7 @@ public class MainActivity extends Activity {
 
     private void endNavigation() {
         if (!Rec.navigating) return;
-        Rec.navigate(false);
+        Rec.navigate(this, false);
         Speak.get(this).stop();
         navigating();
     }
@@ -466,7 +480,7 @@ public class MainActivity extends Activity {
         askLocation();
     }
 
-    private void askLocation() {
+    void askLocation() {
         List<String> p = new ArrayList<>();
         p.add(Manifest.permission.ACCESS_FINE_LOCATION);
         p.add(Manifest.permission.ACCESS_COARSE_LOCATION);

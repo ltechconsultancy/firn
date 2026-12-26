@@ -47,6 +47,14 @@ export function mode(r) {
   if (r.off) return ['ok', 'Gewoon', `De processor blijft wakker. ${WHY[r.why] || ''} ${same}`];
   return ['wait', 'Gewoon', `${WHY[r.why] || ''} ${r.active && !['start', 'scherm', 'proef'].includes(r.why) ? 'Straks probeert Firn het nog eens. ' : ''}${same}`];
 }
+const WIND = ['noord', 'noordoost', 'oost', 'zuidoost', 'zuid', 'zuidwest', 'west', 'noordwest'];
+/** Werkt het kompas, en hoe ver kan het ernaast zitten? Boven de 45 graden toont de kaart geen kijkrichting (richting.js). */
+export function compassRow(k, field, waited) {
+  const j = judge(k && { ...k, value: k.heading }, waited), off = j === 'ok' && k.error > 45;
+  return row(off ? 'todo' : j, 'Kompas', j === 'ok' ? `${WIND[Math.round(k.heading / 45) % 8]}, ${num(k.heading)}°, ± ${num(k.error)}°${field?.value != null ? `, ${num(field.value)} µT` : ''}` : '',
+    off ? 'Het kompas is in de war. Draai een paar keer een 8 met je telefoon, weg van metaal. Een magneet in je hoesje stoort ook.'
+      : { ok: k?.error > 20 ? 'Voor de kijkrichting bij je stip op de kaart. Een paar keer een 8 draaien met je telefoon maakt hem nauwkeuriger.' : 'Voor de kijkrichting bij je stip op de kaart.', none: 'De stip op de kaart wijst dan alleen je rijrichting.', bad: 'De sensor bestaat, maar geeft geen metingen. De stip op de kaart wijst dan alleen je rijrichting.', wait: 'De sensor bestaat. Wacht op de eerste meting.' }[j]);
+}
 function draw() {
   if (!el) return;
   const d = native.device(), w = Date.now() - t0, page = $('.page', el), sc = page.scrollTop, R = { rec: [], sens: [], data: [] };
@@ -72,7 +80,7 @@ function draw() {
     const S = (k, n, f, use, slow, hint) => { const j = judge(s[k], w, slow); R.sens.push(row(j, n, j === 'ok' ? f(s[k].value) : '', s[k]?.needsPermission ? 'Alleen te testen met toestemming voor beweging. Firn heeft hem niet nodig en vraagt die dus niet.' : j === 'wait' && hint ? hint : use)); };
     S('accelerometer', 'Versnelling', v => `${num(v, 1)} m/s²`, 'Firn gebruikt hem nog niet.');
     S('gyroscope', 'Draaiing', v => `${num(v, 2)} rad/s`, 'Firn gebruikt hem nog niet.');
-    S('magnetometer', 'Kompas', v => `${num(v)} µT`, 'Firn gebruikt hem nog niet.');
+    R.sens.push(compassRow(d.compass, s.magnetometer, w));
     S('stepCounter', 'Stappenteller', v => `${num(v)} stappen`, 'Firn gebruikt hem nog niet.', true, 'Loop een paar stappen om te testen.');
     R.data.push(row(d.storageFreeMb > 200 ? 'ok' : 'bad', 'Opslag', `${d.storageFreeMb > 2000 ? num(d.storageFreeMb / 1024) + ' GB' : num(d.storageFreeMb) + ' MB'} vrij`, 'Een skidag kost ongeveer 2 MB.'));
   } else {

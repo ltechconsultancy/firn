@@ -87,7 +87,7 @@ let tt;
 export function toast(m) {
   const t = $('#toast');
   t.textContent = m; t.hidden = false;
-  clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 3500);
+  clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, Math.max(3500, m.length * 60)); // lange zin, meer leestijd
 }
 /** Is de app nu donker? Beslist in thema.js, volgens de keuze bij Weergave. */
 export const isDark = () => document.documentElement.dataset.thema === 'donker';

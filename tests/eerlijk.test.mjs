@@ -47,7 +47,7 @@ test('route: \'s avonds voor morgen, en thuis buiten het Zillertal', async () =>
   const s = await start({ now: AVOND, geo: PENKEN }), p = s.page; await until(p, /Liften dicht/); await item(p, 'lifts', 'Eggalmbahn'); await p.click('#sheet [data-do=here]'); await p.waitForSelector('.nv-start', { timeout: 30000 });
   const t = await p.innerText('.nv-plan'); assert.match(t, /De liften zijn nu dicht\. Weer open morgen vanaf 07:30/); assert.match(t, /onderweg/); assert.doesNotMatch(t, /aankomst|uiterlijk|Geen liftstatus/); assert.deepEqual(s.errors, []); await s.ctx.close();
   const h = await start({ geo: { latitude: 51.28, longitude: 6.05, accuracy: 10 } }), q = h.page;
-  for (const k of ['hut', 'dal']) { await q.evaluate(() => { document.querySelector('#toast').hidden = true; }); if (!await q.isVisible('.nv-quick')) await q.click('[data-act=nav]'); await q.click(`[data-do=${k}]`); await q.waitForFunction(() => !document.querySelector('#toast').hidden); assert.match(await q.textContent('#toast'), /niet bij een piste of lift/); }
+  for (const k of ['hut', 'dal']) { if (!await q.isVisible('.nv-quick')) await q.click('[data-act=nav]'); await q.click(`[data-do=${k}]`); await q.waitForSelector('[data-do=pick]', { timeout: 20000 }); assert.match(await q.textContent('#modal'), /niet bij een piste of lift\. Kies een dalstation/); await q.click('#modal [data-act=close]'); }
   await h.ctx.close();
 });
 test('onnauwkeurige plek is te zien op de kaart en bij de route', async () => {

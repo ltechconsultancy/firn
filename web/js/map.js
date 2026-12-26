@@ -231,6 +231,16 @@ export function navRoute(map, r, from = 0) {
   map.addLayer({ id: 'nav-p', type: 'circle', source: 'nav-p', filter: ['all', todo, ['!=', ['get', 'k'], 'end']], paint: { 'circle-radius': Z(10, 2.5, 14, 6), 'circle-color': '#FFFFFF', 'circle-stroke-color': '#0A0A0A', 'circle-stroke-width': Z(10, 1.5, 14, 3) } }, under);
   map.addLayer({ id: 'nav-e', type: 'circle', source: 'nav-p', filter: ['==', ['get', 'k'], 'end'], paint: { 'circle-radius': 11, 'circle-color': '#0A0A0A', 'circle-stroke-color': '#CAFC03', 'circle-stroke-width': 5 } }, under);
 }
+/** Aanloop: stippellijn van je plek naar het begin, hemelsbreed. null = weg. */
+export function navWay(map, a, b) {
+  const s = map.getSource('nav-w'), d = fc(b ? [pt(b, {}), ...(a ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [a, b] } }] : [])] : []);
+  if (s) { s.setData(d); return; }
+  if (!b || !map.getLayer('run')) return;
+  map.addSource('nav-w', { type: 'geojson', data: d }); const dash = { 'line-dasharray': [1.4, 1.1] };
+  map.addLayer({ id: 'nav-w0', type: 'line', source: 'nav-w', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#0A0A0A', 'line-width': 9, 'line-opacity': .9 } });
+  map.addLayer({ id: 'nav-w', type: 'line', source: 'nav-w', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#CAFC03', 'line-width': 5, ...dash } });
+  map.addLayer({ id: 'nav-wb', type: 'circle', source: 'nav-w', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 9, 'circle-color': '#FFFFFF', 'circle-stroke-color': '#0A0A0A', 'circle-stroke-width': 6 } }); // jij bent lime, het begin is wit
+}
 /** Wat ligt er onder de vinger? Eerst precies, dan steeds ruimer (handschoenen). */
 export function pick(map, p) {
   const layers = [['food'], ['numb-zwart', 'numb-rood', 'numb-blauw', 'numb-route', 'liftn', 'lift', 'liftx', 'run', 'runx'], ['poly']];

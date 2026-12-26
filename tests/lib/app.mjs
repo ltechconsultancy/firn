@@ -12,6 +12,7 @@ export const NOON = Date.parse('2026-12-25T12:32:00+01:00'); // bij de middagdat
 export const DEVICE = {
   model: 'Xiaomi 15T', android: '15', perm: { location: true, notify: true }, battery: { pct: 78, charging: false, unrestricted: true }, storageFreeMb: 143360,
   recorder: { mode: 'gewoon', why: 'scherm', proven: true, off: false, bundledPct: 82 },
+  compass: { heading: 47, error: 12 },
   gnss: { enabled: true, satsSeen: 34, satsUsed: 21, dualFreq: true, acc: 3.8 },
   sensors: { pressure: null, accelerometer: { name: 'bmi3xy', value: 9.8 }, gyroscope: { name: 'bmi3xy', value: 0.02 }, magnetometer: { name: 'ak0991x', value: 47 }, stepCounter: { name: 'step', value: null, needsPermission: true } },
   lastRecording: { id: '1', points: 23391, expected: 23410, longestGapS: 3, battery: { pctPerHour: 5.2, mAhPerHour: 286, awakePct: 41, screenOnMin: 34, tempMinC: -4, charged: false } },

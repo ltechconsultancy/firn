@@ -2,13 +2,14 @@
 import { $, esc, I, km, num, fig, statusTag, store, toast, liftIcon, againBtn, themeRow } from './ui.js';
 import { AREAS, DIFF, LIFT, bare } from './names.js';
 import { D, facts, searchItems, search } from './data.js';
-import { when, fresh, refresh, look, loading, opening, openText } from './live.js';
+import { when, fresh, refresh, look, loading, opening, openText, sameDay } from './live.js';
 import * as M from './map.js';
 import { go, modal, closeModal } from './app.js';
 import * as native from './native.js';
 import { R } from './rec.js';
 import * as L from './lagen.js';
 import * as K from './klap.js';
+import * as W from './kompas.js';
 
 let map, el, d3 = false, watch = null, me = null, pos = null, vague = 0, follow = false, drawn = {}, paused = false, area = store.get('area');
 const PAD = { top: 150, bottom: 150, left: 34, right: 60 };
@@ -26,13 +27,15 @@ export function init(m) {
     openItem(f.properties.id);
   });
   map.on('rotate', compass);
+  map.on('rotate', () => aim()); map.on('pitch', () => aim()); W.listen(aim); // de richting hoort bij de kaart, ook gedraaid en in 3D
   map.on('pitch', tilted); map.on('pitchend', tilted);
   map.on('dragstart', () => { if (follow) { follow = false; draw(); } }); // zelf schuiven stopt het volgen
   let t;
-  map.on('moveend', seen);
+  map.on('moveend', seen); map.on('moveend', sight);
   seen();
   map.on('moveend', () => { clearTimeout(t); t = setTimeout(() => { const c = map.getCenter(); store.set('cam', { center: [+c.lng.toFixed(5), +c.lat.toFixed(5)], zoom: +map.getZoom().toFixed(2), bearing: Math.round(map.getBearing()) }); }, 400); });
   map.on('firn.mode', () => { map.once('style.load', () => { if (d3) terrain(true); if (sel) M.select(map, ...sel); live(true); }); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); }); // app bleef een nacht open staan
   document.addEventListener('visibilitychange', () => { // niet in beeld: gps van 'mijn plek' uit
     if (document.hidden) { if (watch != null) { stopLoc(); paused = true; } } else if (paused) { paused = false; startLoc(); }
   });
@@ -88,8 +91,15 @@ export function show(root, arg) {
   K.cleanInfo(kept);
   draw();
   if (arg === 'sneeuw') snowOn();
-  if (!resumed) { resumed = true; const o = store.get('nav'); if (o && Date.now() - o.at < 2 * 3600e3) withNav().then(n => shown && n.resume(o)); }
-  return () => { K.clean(false); nav?.leave(); shown = false; snowOff(); map.stop(); stopLoc(); paused = false; hide(); };
+  if (!resumed) { resumed = true; wake(true); }
+  sight();
+  return () => { K.clean(false); nav?.leave(); shown = false; sight(); snowOff(); map.stop(); stopLoc(); paused = false; hide(); };
+}
+/** Liep er een navigatie, of ligt er een route klaar voor vandaag? next = opening waarvoor hij bewaard is, way = nog op weg naar het begin. */
+function wake(first) {
+  const o = store.get('nav'), now = Date.now();
+  if (!o || !shown || nav?.isOpen()) return;
+  if (o.next ? sameDay(o.next, now) : first && (o.way ? sameDay(o.at, now) : now - o.at < 2 * 3600e3)) withNav().then(n => shown && !n.isOpen() && n.resume(o)); else if (o.next && now > o.next) store.del('nav'); // voor een andere dag
 }
 export function draw() {
   if (!el || !$('.top', el) && el.children.length) return;
@@ -311,6 +321,7 @@ export async function openSearch(pick, title, mine) {
 
 // ---------- mijn plek ----------
 function locate() {
+  W.ask();
   if (follow) { // knop uit is ook gps uit; tijdens een opname blijft je plek staan
     follow = false;
     if (watch != null) { stopLoc(); unMe(); }
@@ -326,20 +337,37 @@ function locate() {
   draw();
 }
 function startLoc() {
-  watch = navigator.geolocation.watchPosition(p => setMe(p.coords.longitude, p.coords.latitude, false, p.coords.accuracy), e => {
+  watch = navigator.geolocation.watchPosition(({ coords: c, timestamp: t }) => { setMe(c.longitude, c.latitude, false, c.accuracy); W.gps({ t, lat: c.latitude, lon: c.longitude, speed: c.speed, acc: c.accuracy, dir: c.heading }); }, e => {
     stopLoc(); follow = false; draw();
     toast(e.code === 1 ? 'Geen toestemming voor je plek.' : 'Je plek is nog niet gevonden. Probeer het buiten.');
   }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 25000 });
 }
 function stopLoc() { if (watch != null) { navigator.geolocation.clearWatch(watch); watch = null; } }
-function unMe() { me?.remove(); me = null; pos = null; vague = 0; }
+function unMe() { me?.remove(); me = null; pos = null; vague = 0; sight(); }
+/** Kegel = daar kijk je heen (kompas), pijl = daar ga je heen (gps). Weten we het niet, dan blijft het een stip. */
+const WIJS = `<svg class="wijs" viewBox="-75 -75 150 150" aria-hidden="true"><defs><radialGradient id="kegelv" cx="0" cy="0" r="70" gradientUnits="userSpaceOnUse"><stop offset=".15" stop-color="#CAFC03" stop-opacity=".95"/><stop offset=".7" stop-color="#CAFC03" stop-opacity=".75"/><stop offset="1" stop-color="#CAFC03" stop-opacity="0"/></radialGradient><radialGradient id="kegelr" cx="0" cy="0" r="66" gradientUnits="userSpaceOnUse"><stop offset=".5" stop-color="#0A0A0A" stop-opacity="1"/><stop offset="1" stop-color="#0A0A0A" stop-opacity="0"/></radialGradient></defs>
+  <g class="kegel" fill="url(#kegelv)" stroke="url(#kegelr)" stroke-width="2"><path class="smal" d="M0 0L-28 -64A70 70 0 0 1 28 -64Z"/><path class="wijd" d="M0 0L-54 -44.500A70 70 0 0 1 54 -44.500Z"/></g>
+  <g class="koers" stroke-linejoin="miter"><path d="M0 -27L19 20 0 10 -19 20Z" fill="#fff" stroke="#fff" stroke-width="11"/><path d="M0 -27L19 20 0 10 -19 20Z" fill="#CAFC03" stroke="#0A0A0A" stroke-width="5"/></g></svg>`;
+function aim(w = W.get()) {
+  if (!me) return;
+  const e = me.getElement(), c = e.classList;
+  c.toggle('kijkt', w.k === 'kompas'); c.toggle('breed', w.wide); c.toggle('rijdt', w.k === 'koers');
+  // eerst draaien, dan plat op de schuine kaart leggen: zo klopt de richting ook in 3D
+  if (w.k) e.firstElementChild.style.transform = `scale(1,${Math.cos(map.getPitch() * Math.PI / 180).toFixed(3)}) rotate(${(w.h - map.getBearing()).toFixed(1)}deg)`;
+}
+/** Kompas alleen aan als je stip echt in beeld is. */
+function sight() {
+  const q = me && shown && map.project(pos);
+  W.want('stip', !!q && q.x > -20 && q.y > -20 && q.x < innerWidth + 20 && q.y < innerHeight + 20, pos);
+}
 export function setMe(lon, lat, jump, acc = vague) {
   const first = !pos || jump, was = vague;
   vague = acc > 150 ? acc : 0;
   pos = [lon, lat];
   const b = M.BOUNDS, inside = lon > b[0][0] - .1 && lon < b[1][0] + .1 && lat > b[0][1] - .05 && lat < b[1][1] + .05;
-  if (!inside) { if (follow) { follow = false; draw(); toast('Je bent buiten het Zillertal. De kaart loopt niet verder.'); } me?.remove(); me = null; return; }
-  if (!me) { const m = Object.assign(document.createElement('div'), { className: 'me' }); m.setAttribute('aria-label', 'Mijn plek'); me = new M.ML.Marker({ element: m }).setLngLat(pos).addTo(map); } else me.setLngLat(pos);
+  if (!inside) { if (follow) { follow = false; draw(); toast('Je bent buiten het Zillertal. De kaart loopt niet verder.'); } me?.remove(); me = null; sight(); return; }
+  if (!me) { const m = Object.assign(document.createElement('div'), { className: 'me' }); m.setAttribute('aria-label', 'Mijn plek'); m.innerHTML = WIJS; me = new M.ML.Marker({ element: m }).setLngLat(pos).addTo(map); aim(); } else me.setLngLat(pos);
+  sight();
   me.getElement().classList.toggle('vaag', !!vague);
   if (vague && !was && follow) toast(`Je plek klopt nog niet precies. Je kunt ${km(Math.round(vague / 50) * 50)} verderop zijn.`);
   if (!follow || !el?.isConnected || !$('.top', el)) return;
@@ -353,7 +381,7 @@ export function live(force) {
   if (!native.has() || !map) return;
   K.paintClean();
   const f = R.state.recording && R.state.lastFix, ok = f && Date.now() - f.t < 30000, A = R.id && R.A;
-  if (ok) { stopLoc(); paused = false; if (drawn.t !== f.t) { drawn.t = f.t; setMe(f.lon, f.lat, false, f.acc || 0); } } // de opname heeft de gps al aan
+  if (ok) { stopLoc(); paused = false; if (drawn.t !== f.t) { drawn.t = f.t; setMe(f.lon, f.lat, false, f.acc || 0); if (Date.now() - f.t < 8000) W.gps(f); } } // de opname heeft de gps al aan
   else if (watch == null && me && !nav?.isOpen()) unMe();
   if (force || drawn.id !== R.id) { // force: alles opnieuw
     for (const s of ['track', 'track-live', 'track-now']) map.getSource(s)?.setData(M.fc([]));

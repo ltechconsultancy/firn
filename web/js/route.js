@@ -620,6 +620,32 @@ export function valley(o) {
   o2.shut = shut.filter((p, i) => !c.some(q => q.town === p.town) && shut.findIndex(q => q.town === p.town) === i);
   return o2;
 }
+/** Coördinaten van een begin of doel, zoals route() het opvat. */
+export function spot(p) { const r = resolve(p, true), a = r.at?.[0]; return r.x != null ? [toLon(r.x), toLat(r.y)] : a ? [toLon(N.X[a.n]), toLat(N.Y[a.n])] : null; }
+/** Kan een route hier beginnen: op of bij een piste, bij een station, of in het dal vlak bij een grote lift? */
+export const canStart = p => !!resolve(p, true).at?.length;
+/** Is dit een lift die in het dal begint? */
+export const fromValley = id => valleyLifts().some(q => q.l.id === id);
+/** Dalstations: [{ lift, label, town, a, lon, lat, m hemelsbreed van at, shut }], dichtstbij eerst; zonder plek op naam. */
+export function stations(at, closed) {
+  const shut = asTest(closed), l = valleyLifts().map(({ l, town }) => ({ lift: l.id, label: l.label, town, a: l.a, lon: toLon(N.X[l.b]), lat: toLat(N.Y[l.b]), m: at ? Math.round(Math.hypot(toX(at[0]) - N.X[l.b], toY(at[1]) - N.Y[l.b])) : null, shut: shut(l.id) }));
+  l.sort((a, b) => a.shut - b.shut || (at ? a.m - b.m : a.town.localeCompare(b.town)));
+  return l.filter((p, i) => !l.slice(0, i).some(q => Math.hypot(toX(p.lon) - toX(q.lon), toY(p.lat) - toY(q.lat)) < 250));
+}
+/**
+ * Waar begin je als je nog niet bij een piste of lift bent? Dalstations vanwaar het doel op dit niveau te bereiken is, beste eerst:
+ * weinig reizen (hemelsbreed, 12 m/s), een korte route, en liever een lift waarvan bekend is dat hij open is.
+ * Lukt het nergens, dan het station waar het het minst aan schort, met in route de reden. [] = geen dalstations.
+ */
+export function starts({ at, to, level = 'gemiddeld', prefer = 'fast', closed, open }) {
+  const all = stations(at, closed), any = all.some(b => !b.shut) ? all.filter(b => !b.shut) : all, isOpen = asTest(open), o = { level, prefer, shut: asTest(closed), isOpen }, T = resolve(to, false), goals = (T.at || []).concat(T.later || []);
+  const rank = opt => any.map(b => ({ b, r: goals.length ? search([{ n: N.byId.get(b.lift).b, d: 0 }], goals, opt) : { ok: false } })).filter(q => q.r.ok).map(q => ({ ...q.b, cost: q.r.cost + (q.b.m || 0) / 12 + (isOpen(q.b.lift) ? 0 : 600) })).sort((a, b) => a.cost - b.cost);
+  const way = b => ({ ...b, route: route({ from: { lift: b.lift, at: 'bottom' }, to, level, prefer, closed, open }) }), good = [];
+  for (const b of rank(o).slice(0, 6)) { const q = way(b); if (q.route.ok) good.push(q); if (good.length === 4) break; }
+  if (good.length) return good;
+  const next = rank({ ...o, hard: true })[0] || rank({ ...o, hard: true, shut: () => false })[0] || any[0];
+  return next ? [way(next)] : [];
+}
 /** Alle stukken van de piste waar je op staat, of []. Is die dicht, dan moet je er toch af kunnen. */
 export function under(lon, lat) { const q = snapTo(lon, lat, { max: 60 }), f = q?.on === 'run' && N.byId.get(q.id); return f ? family(f).map(r => r.id) : []; }
 /** Dichtstbijzijnde dalstation bij een plek, voor een beginpunt langs de weg: { lift, label, m } of null. */
@@ -634,6 +660,8 @@ const live = new WeakMap();
 const mText = m => m >= 950 ? (m / 1000).toFixed(1).replace('.', ',') + ' kilometer' : (m >= 300 ? Math.round(m / 50) * 50 : Math.max(10, Math.round(m / 10) * 10)) + ' meter';
 const stepName = s => rawName(s).replace(/;\s*/g, ' en '); // piste met twee nummers
 const rawName = s => /^(Blauwe|Rode|Zwarte) piste$|^Skiroute$/.test(s.label) ? 'de ' + s.label.toLowerCase() : s.type === 'lift' ? s.label : s.type === 'walk' ? 'een stukje lopen' : s.num && s.label.startsWith(s.num + ' ') ? `piste ${s.num}, ${s.label.slice(s.num.length + 1)}` : s.label.charAt(0).toLowerCase() + s.label.slice(1);
+/** 'Begin bij de Penkenbahn', 'bij piste 34, Harakiri'. */
+export const atText = s => (s.type === 'lift' ? (/(bahn|lift|jet|express)( [IVX]+)?$/i.test(s.label) ? 'de ' : '') + s.label : stepName(s));
 /** Wat je zegt of toont bij het begin van een stap. */
 export function stepText(s) {
   if (s.type === 'lift') return s.dir === 'down' ? `Neem ${s.label} naar beneden` : `Neem ${s.label}`;

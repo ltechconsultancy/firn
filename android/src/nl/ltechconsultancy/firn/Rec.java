@@ -54,10 +54,60 @@ final class Rec {
     static volatile Fixes fixes;
     static volatile boolean navigating;
 
-    static void navigate(boolean on) {
+    /** Op weg naar het begin van de route: wel metingen voor de pagina, nog geen opname. */
+    static volatile Way.Goal goal;
+
+    /** De route zelf (aan), of helemaal klaar (uit). Allebei het eind van de aanloop. */
+    static synchronized void navigate(Context c, boolean on) {
+        boolean was = goal != null;
+        goal = null;
         navigating = on;
         RecorderService s = RecorderService.instance;
-        if (s != null) s.visible(visible);
+        if (s == null) return;
+        s.visible(visible);
+        if (was && !on) idle(c);
+    }
+
+    /** null = gelukt, anders de reden (zoals bij start). Met de app in beeld. */
+    static synchronized String approach(Context c, Way.Goal g) {
+        if (!fine(c)) return "permission";
+        if (!gpsOn(c)) return "gps_off";
+        goal = g;
+        navigating = true;
+        RecorderService s = RecorderService.instance;
+        if (s != null) {
+            s.visible(visible);
+            notificationManager(c).notify(NID_REC, activeId(c) == null ? waiting(c, true) : s.notice(true));
+            return null;
+        }
+        try {
+            c.startForegroundService(new Intent(c, RecorderService.class));
+        } catch (RuntimeException e) {
+            Log.w(TAG, "aanloop", e);
+            goal = null;
+            navigating = false;
+            return "service";
+        }
+        return null;
+    }
+
+    /** Service: de liften zijn dicht en hij is er niet gekomen. De pagina bewaart de route voor morgen. */
+    static synchronized void goalOver(Context c, Way.Goal g) {
+        if (goal != g) return;
+        goal = null;
+        navigating = false;
+        idle(c);
+        changed();
+    }
+
+    /** Heeft de service niets meer te doen, dan weg ermee. */
+    private static void idle(Context c) {
+        MAIN.post(() -> {
+            RecorderService s = RecorderService.instance;
+            if (s == null || goal != null || activeId(c) != null) return;
+            if (auto(c)) notificationManager(c).notify(NID_REC, waiting(c, gpsOn(c)));
+            else s.shutdown();
+        });
     }
 
     static void fix(Location l) {
@@ -166,7 +216,7 @@ final class Rec {
             MAIN.post(() -> {
                 RecorderService s = RecorderService.instance;
                 if (s == null) return;
-                if (activeId(c) == null && !auto(c)) s.shutdown();
+                if (activeId(c) == null && !auto(c) && goal == null) s.shutdown();
                 else s.autoChanged(false);
             });
         }
@@ -276,7 +326,10 @@ final class Rec {
                 prefs(c).edit().putString(KEY_ID, id).putLong("rest", 0).commit();
                 logBattery(c, id, 0);
             }
-            c.startForegroundService(new Intent(c, RecorderService.class));
+            RecorderService s = RecorderService.instance;
+            // Aangekomen bij het begin van de route, misschien met het scherm uit: dan mag een service niet starten. Deze draait al.
+            if (fresh && goal != null && s != null) MAIN.post(s::begun);
+            else c.startForegroundService(new Intent(c, RecorderService.class));
         } catch (IOException e) {
             Log.w(TAG, "start", e);
             return "storage";
@@ -307,7 +360,7 @@ final class Rec {
         MAIN.post(() -> {
             RecorderService r = RecorderService.instance;
             if (r == null || activeId(c) != null) return;
-            if (auto(c)) r.autoChanged(true); // morgen weer
+            if (auto(c) || goal != null) r.autoChanged(true); // morgen weer
             else r.shutdown();
         });
         changed();
@@ -423,10 +476,12 @@ final class Rec {
     static Notification waiting(Context c, boolean gpsOn) {
         notificationManager(c);
         long rest = rest(c);
+        Way.Goal g = goal;
         Notification.Builder b = new Notification.Builder(c, CH_REC)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle(gpsOn ? "Wacht op de piste" : "Gps staat uit")
-                .setContentText(!gpsOn ? "Automatisch opnemen kan zo niet beginnen"
+                .setContentTitle(!gpsOn ? "Gps staat uit" : g != null ? "Navigatie staat klaar" : "Wacht op de piste")
+                .setContentText(g != null ? "Begin bij " + g.label + ". De opname start daar vanzelf."
+                        : !gpsOn ? "Automatisch opnemen kan zo niet beginnen"
                         : rest > System.currentTimeMillis() ? "Klaar voor vandaag, morgen begint Firn weer vanzelf" : "Opnemen begint vanzelf bij de lift")
                 .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)

@@ -47,7 +47,7 @@ public class Sim {
     static LocationListener rough; static boolean asked; static long offSince = -NEVER, firstFixAt; static int walked;
     public static long gpsMs; // zo lang stond de gps aan
     public static void rough(LocationListener l, boolean ask) { rough = l; asked = ask; }
-    public static void remove(LocationListener l) { if (l == rough) { rough = null; asked = false; } else request(null, 0); }
+    public static void remove(LocationListener l) { if (l == rough) { rough = null; asked = false; } else if (l == gps) request(null, 0); }
     static void trigger(Sensor s) { TriggerEventListener l = triggers.remove(s); if (l != null) post(() -> { TriggerEvent e = new TriggerEvent(); e.sensor = s; l.onTrigger(e); }); }
     /** Slaapt alles? Dan meteen door naar de volgende hele seconde. */
     public static void leap() { if (!awake() && !batching && gps == null && elapsed % 1000 != 0) elapsed += 980 - elapsed % 1000 / 20 * 20; step(); }

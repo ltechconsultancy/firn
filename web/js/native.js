@@ -14,14 +14,19 @@ export const keepScreenOn = on => { try { N().keepScreenOn(on); } catch { /* gee
 export const device = () => (has() && N().device ? J(() => N().device(), {}) : null);
 export const deviceTest = on => { try { N().deviceTest(on); } catch { /* geen schil */ } };
 
+/** Kijkrichting aan of uit; daarna komt window.onFirnCompass(graden vanaf het echte noorden, hoeveel graden hij ernaast kan zitten). */
+export const compass = (on, lat, lon) => J(() => N().compass(!!on, lat, lon), { ok: false, reason: 'none' });
+
 // Automatisch opnemen. state().auto: { on, state: uit|wacht|opnemen|pauze|stil, since, rest, day, sensor }.
 export const auto = on => J(() => N().auto(!!on), { ok: false, reason: 'fout' });
 /** De dag die vanzelf klaar was (auto.day) weer openen en doorgaan met opnemen. */
 export const goOn = () => J(() => N().goOn(), { ok: false, reason: 'fout' });
 
-// Navigeren. Zolang navigate(true) aan staat roept Android elke seconde window.onFirnFix({t,lat,lon,alt,speed,acc}) aan,
+// Navigeren. Zolang navigate(true) aan staat roept Android elke seconde window.onFirnFix({t,lat,lon,alt,speed,acc,dir,dirAcc}) aan (dir = koers in graden),
 // ook met het scherm uit; de opname start zo nodig mee (reden bij ok:false: permission | gps_off | storage | service).
 export const navigate = on => J(() => N().navigate(!!on), { ok: false, reason: 'fout' });
+/** Op weg naar het begin: { lat, lon, label, until }. Ook metingen via onFirnFix (ver weg om de paar minuten), maar geen opname; die start pas met navigate(true). */
+export const approach = o => J(() => N().approach(JSON.stringify(o)), { ok: false, reason: 'fout' });
 /** Nederlandse stem; een nieuwe tekst vervangt de vorige. reason: voice (geen Nederlandse stem: openSettings('voice')) | tts. */
 export const say = text => J(() => N().say(String(text)), { ok: false, reason: 'fout' });
 /** Zoals navigator.vibrate: 200 of [aan, uit, aan]. */

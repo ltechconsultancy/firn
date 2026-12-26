@@ -8,11 +8,13 @@ final class Rec {
     static final String TAG = "firn"; static final int NID_REC = 1;
     static volatile boolean visible, navigating; static String active, result, never; static boolean proven, failed, auto; static TrackStore store; static int broken, battLines, sent;
     static long rest; static Terrain terrain = new Terrain(); static List<String> days = new ArrayList<>();
+    static volatile Way.Goal goal; static int over; static java.util.function.Consumer<Location> page;
+    static void goalOver(Context c, Way.Goal g) { goal = null; navigating = false; over++; }
     static long now() { return sim.Sim.UTC + sim.Sim.elapsed; }
     static boolean auto(Context c) { return auto; }
     static long rest(Context c) { return rest; }
     static Terrain terrain(Context c) { return terrain; }
-    static void fix(Location l) { if (navigating) sent++; }
+    static void fix(Location l) { if (navigating) { sent++; if (page != null) page.accept(l); } }
     static boolean begin(Context c, String id) { try { active = id; return store.file(id).createNewFile(); } catch (IOException e) { return false; } }
     static void dayDone(Context c, String id, long from, long to, long s) { active = null; days.add(id + "," + now()); try { store.trim(id, from, to); } catch (IOException e) { throw new RuntimeException(e); } }
     static Notification waiting(Context c, boolean g) { return new Notification(); }

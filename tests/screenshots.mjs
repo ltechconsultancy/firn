@@ -1,7 +1,7 @@
 // Schermafbeeldingen zoals op de Xiaomi 15T (394x853 op 3.25 = 1280x2772), licht en donker. Gebruik: node tests/screenshots.mjs [licht|donker] [naam,naam]
 import fs from 'node:fs';
 import path from 'node:path';
-import { launch, open, ready, shot, tracks, BARO, NOW, NOON } from './lib/app.mjs';
+import { launch, open, ready, shot, tracks, BARO, DEVICE, NOW, NOON } from './lib/app.mjs';
 import { ROOT } from './lib/env.mjs';
 import { clip } from './lib/delen.mjs';
 import { ride } from './lib/rit.mjs';
@@ -31,7 +31,12 @@ const before = (type, m) => (r, F) => { const k = r.steps.findIndex((s, i) => i 
 // 's avonds: LiftRadar met zijn laatste stand van 13:40
 const mid = u => { const m = /json\/at\/(.+?)(\.details)?\.json$/.exec(u); if (!m) return null; const j = JSON.parse(fs.readFileSync(path.join(ROOT, `tests/live/${m[2] ? 'lrd' : 'lr'}_${m[1]}.json`))); j.fetched_at = '2026-12-25T13:40:00+01:00'; return JSON.stringify(j); };
 const avond = { now: Date.parse('2026-12-25T21:15:00+01:00'), net: mid, bars: 'knoppen', ls: cam(11.803, 47.168, 13.2) }, dicht = p => p.waitForFunction(() => /Liften dicht/.test(document.querySelector('.low').textContent));
+const DORP = { bars: 'knoppen', geo: { latitude: 47.22, longitude: 11.87, accuracy: 5 }, native: { tracks: [], recording: null }, ls: cam(11.83, 47.18, 12) };
+const aanloop = async (p, [lon, lat, speed]) => { await bring(p, 'lifts', '6er Knorren'); await p.click('.nv-start'); await p.waitForSelector('.nv-maps'); await p.evaluate(f => { const t = Date.now(); window.onFirnFix({ ...f, t, alt: 600, acc: 5 }); }, { lon, lat, speed }); await p.waitForTimeout(2600); };
 const hut = +rows[rows.findIndex((r, i) => +r[0] > +rows[0][0] + 2 * 3600e3 && [0, 300, 700, 1100, 1500].every(k => +rows[i + k]?.[5] < 0.6) && +rows[i + 1500][0] - +r[0] < 1600e3)][0]; // de lunch
+const STIP = (err = 10, ls = {}) => ({ geo: PEN.geo, bars: 'knoppen', native: { ...idle, compass: { h: 60, err } }, ls: { ...cam(11.8006, 47.1705, 14), ...ls } });
+const wijst = async p => { await p.click('[data-act=loc]'); await p.waitForSelector('.me.kijkt'); await p.waitForTimeout(1500); await quiet(p); };
+const kompasrij = async p => { if (!await p.locator('[data-row=Kompas]').isVisible()) await p.click('[data-klap=check-sensoren]'); await p.evaluate(() => document.querySelector('[data-row=Kompas]').scrollIntoView({ block: 'center' })); };
 const late = { native: { tracks: [T.today, ...T.old], recording: null }, now: NOW + 8 * 3600e3 };
 const L = [
   ['01-kaart', { ls: cam(11.803, 47.1655, 13) }, async p => quiet(p)],
@@ -60,6 +65,17 @@ const L = [
   ['107-weergave-legenda', { anders: true, bars: 'knoppen', hash: '#info' }, async p => p.waitForSelector('.weergave')],
   ['108-weergave-eigen-ondergrond', { anders: true, bars: 'knoppen', ls: { ...cam(11.803, 47.168, 13.2), lagen: { base: 'winter' } } }, async p => { await p.click('[data-act=layers]'); await quiet(p); }],
   ['109-weergave-dag', { anders: true, bars: 'knoppen', hash: '#dag/' + T.old[0].id }, async p => { await p.waitForFunction(() => window.firnDay, null, { timeout: 90000 }); await p.waitForTimeout(3000); }],
+  // 120 tot 128: navigatie starten waar je ook bent
+  ['120-aanloop-begin-voorgesteld', DORP, async p => { await bring(p, 'lifts', '6er Knorren'); await p.waitForTimeout(1200); await quiet(p); }],
+  ['121-aanloop-begin-kiezen', DORP, async p => { await bring(p, 'lifts', '6er Knorren'); await p.click('.nv-from'); await p.waitForSelector('[data-do=pick]'); }],
+  ['122-aanloop-3-km', DORP, async p => aanloop(p, [11.872, 47.216, 13])],
+  ['123-aanloop-te-voet', DORP, async p => { await aanloop(p, [11.8605, 47.1925, 1.3]); await quiet(p); }],
+  ['124-aanloop-ingeklapt', DORP, async p => { await aanloop(p, [11.872, 47.216, 13]); await p.click('[data-klap=nav]', { position: { x: 200, y: 40 } }); await p.click('[data-klap=nav-balk]'); await p.waitForTimeout(900); await quiet(p); }],
+  ['125-aanloop-schone-kaart', DORP, async p => { await aanloop(p, [11.872, 47.216, 13]); await p.click('.nv [data-kaal]'); await p.waitForTimeout(1200); await quiet(p); }],
+  ['126-aanloop-thuis', { ...DORP, geo: { latitude: 51.28, longitude: 6.05, accuracy: 10 } }, async p => aanloop(p, [6.05, 51.28, 0])],
+  ['127-aanloop-zonder-gps', { ...DORP, geo: null }, async p => { await bring(p, 'lifts', '6er Knorren'); await p.click('.nv-start'); await p.waitForSelector('.nv-maps'); await p.waitForTimeout(1500); await quiet(p); }],
+  ['128-aanloop-avond-bewaren', { ...DORP, ...avond, geo: DORP.geo }, async p => { await dicht(p); await bring(p, 'lifts', '6er Knorren'); await p.waitForTimeout(1200); await quiet(p); }],
+  ['129-aanloop-bewaard', { ...DORP, ...avond, geo: DORP.geo }, async p => { await dicht(p); await bring(p, 'lifts', '6er Knorren'); await p.click('[data-do=later]'); await p.waitForTimeout(3800); await p.click('.side [data-act=nav]'); await p.waitForSelector('[data-do=saved]'); }],
   // 60 tot 66: automatisch opnemen. 62, 64 en 66 met de balk met drie knoppen
   ['60-automatisch-uit', { hash: '#opnemen' }, async p => p.waitForSelector('.auto')],
   ['61-automatisch-wacht', { hash: '#opnemen', native: { ...idle, auto: { on: true } } }, async p => p.waitForSelector('.auto')],
@@ -144,6 +160,23 @@ const L = [
   ['95-schone-kaart-afslag', { ...PEN, bars: 'knoppen', ls: { ...PEN.ls, kaalwist: true } }, async p => { await go(p, 'Eggalmbahn', before('run', 120)); await p.click('.nv-bar [data-kaal]'); await p.waitForTimeout(1500); await quiet(p); }],
   ['96-terugkijken-dicht', { bars: 'knoppen', hash: mh + 13, ls: { klap: { terugkijken: false } } }, async p => { await plays(p); await film(p, .55); }],
   ['96-terugkijken-open', { bars: 'knoppen', hash: mh + 13 }, async p => { await plays(p); await film(p, .55); }],
+  // 130 tot 144: richting bij je stip
+  ['130-stip-kijkrichting', STIP(), wijst],
+  ['131-stip-kompas-matig', STIP(38), wijst],
+  ['132-stip-rijrichting', { ...STIP(), ls: cam(11.8, 47.168, 14), native: { ...busy, compass: { h: 60, err: 10 } }, now: skiing }, async p => { await p.waitForSelector('.me.rijdt', { timeout: 30000 }); await p.waitForTimeout(2500); }],
+  ['133-stip-3d-gedraaid', STIP(), async p => { await wijst(p); await p.click('[data-act=d3]'); await p.waitForTimeout(1500); await p.evaluate("import('/js/app.js').then(x => { x._map().jumpTo({ bearing: 120 }); })"); await quiet(p); }],
+  ['134-stip-3d-rijrichting', { ...STIP(), ls: cam(11.8, 47.168, 14), native: { ...busy, compass: null }, now: skiing }, async p => { await p.waitForSelector('.me.rijdt', { timeout: 30000 }); await p.click('[data-act=d3]'); await p.waitForTimeout(3500); }],
+  ['135-stip-satelliet', STIP(10, { lagen: { base: 'sat' } }), wijst],
+  ['136-stip-satelliet-rijdt', { ...STIP(), ls: { ...cam(11.8, 47.168, 14), lagen: { base: 'sat' } }, native: { ...busy, compass: null }, now: skiing }, async p => { await p.waitForSelector('.me.rijdt', { timeout: 30000 }); await p.waitForTimeout(3500); }],
+  ['137-stip-sneeuwkaart', { ...STIP(), now: NOON, hash: '#kaart/sneeuw' }, async p => { await snow(p); await wijst(p); }],
+  ['138-stip-schone-kaart', STIP(), async p => { await wijst(p); await p.click('.side [data-kaal]'); await p.waitForTimeout(900); await quiet(p); }],
+  ['139-stip-onnauwkeurig', { ...STIP(), geo: { ...PEN.geo, accuracy: 900 } }, async p => { await wijst(p); await p.waitForTimeout(4500); }],
+  ['140-navigeren-rijrichting', { ...PEN, bars: 'knoppen' }, async p => { await go(p, 'Finkenberger Almbahn I', (r, F) => 60); await p.waitForTimeout(300); }],
+  ['141-aanloop-vanaf-jou', { ...DORP, native: { ...DORP.native, compass: { h: 300, err: 12 } } }, async p => { await aanloop(p, [11.8605, 47.1925, 0]); await p.waitForSelector('.nv-ico [data-wijs]'); await quiet(p); }],
+  ['142-aanloop-vanaf-jou-ingeklapt', { ...DORP, native: { ...DORP.native, compass: { h: 300, err: 12 } } }, async p => { await aanloop(p, [11.8605, 47.1925, 0]); await p.click('[data-klap=nav]', { position: { x: 200, y: 40 } }); await p.click('[data-klap=nav-balk]'); await p.waitForTimeout(900); await quiet(p); }],
+  ['143-aanloop-op-de-kaart', DORP, async p => { await aanloop(p, [11.8605, 47.1925, 0]); await quiet(p); }],
+  ['144-toestelcheck-kompas', { bars: 'knoppen', hash: '#toestel' }, async p => { await p.waitForSelector('[data-row=Kompas][data-st=ok]', { state: 'attached' }); await kompasrij(p); }],
+  ['144-toestelcheck-kompas-in-de-war', { bars: 'knoppen', hash: '#toestel', native: { ...idle, device: { ...DEVICE, compass: { heading: 210, error: 70 }, sensors: { ...DEVICE.sensors, magnetometer: { name: 'ak0991x', value: 96 } } } } }, async p => { await p.waitForSelector('[data-row=Kompas][data-st=todo]', { state: 'attached' }); await kompasrij(p); }],
   ['97-dag-stukken-dicht', { bars: 'knoppen', hash: '#dag/' + T.old[0].id, ls: { klap: { 'dag-cijfers': false, 'dag-hoogte': false } } }, async p => { await p.waitForFunction(() => window.firnDay, null, { timeout: 90000 }); await scroll(p, 'Cijfers'); await p.waitForTimeout(800); }],
   ['98-verversen-avond', avond, async p => { await dicht(p); await quiet(p); }],
   ['98-verversen-net-gekeken', avond, async p => { await dicht(p); await p.click('[data-act=fresh]'); await p.waitForSelector('[data-act=fresh] .nb'); await quiet(p); }],

@@ -115,6 +115,17 @@ Er is geen emulator: alles hieronder is **alleen op de telefoon** te testen. Bui
    andersom: klok en balkpictogrammen leesbaar, app helemaal sluiten en openen zonder flits en met het goede opstartscherm,
    en de vraag "Opname stoppen?" in de gekozen kleur. Ook met de donkere modus van HyperOS voor alle apps aan, en
    met automatisch donker op een tijdstip terwijl de app dicht is.
+2b. **Navigeren vanaf het hotel.** Kies een lift en tik op Start. De melding zegt "Navigatie staat klaar", er loopt geen opname.
+   Telefoon op slot in je zak, lopen of rijden naar de lift: daar begint de opname vanzelf en hoor je de eerste aanwijzing.
+   Kijk daarna bij Dagen of de rit erheen er niet in zit. Probeer "Route erheen" (opent Google Maps op het liftstation; terug
+   naar Firn loopt de aanloop nog). Doe het ook met Automatisch aan, en noteer het accuverbruik over een uur in het hotel.
+2c. **Richting bij je stip.** Kaart open, *Mijn plek* aan, buiten en weg van auto's. Draai rond met de telefoon plat en daarna rechtop:
+   de kegel hoort naar een bekende top of lift te wijzen (vergelijk met een ander kompas, verschil hooguit 20 graden) en
+   vloeiend te draaien, ook met een gedraaide kaart en in 3D. Houd er een magneet of metaal bij: kegel breder of weg, en
+   hooguit één keer de uitleg over de 8. Met en zonder hoesje. In een stoeltjeslift en een gondel: pijl in de rijrichting.
+   Rijdend met de telefoon in je zak en dan pakken: pijl klopt meteen; stop je, dan komt na 3 s de kegel zonder sprong.
+   In de aanloop: *Vanaf jou* wijst echt naar het liftstation. Ander tabblad of scherm uit: kompas uit
+   (`adb shell dumpsys sensorservice | grep -i firn` toont dan niets).
 3. **Terugknop/veeg:** sluit eerst een paneel, daarna pas de app.
 4. **Toestelcheck:** versnellingsmeter, gyroscoop, kompas en gps geven waarden; barometer "niet aanwezig".
    Ga terug: het gps-icoon in de statusbalk verdwijnt.

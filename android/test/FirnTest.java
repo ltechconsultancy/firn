@@ -272,6 +272,36 @@ public class FirnTest {
         eq(null, Assets.charset("image/webp"), "charset binair");
     }
 
+    /** Draaimatrix van een telefoon die naar h wijst en tilt graden overeind staat (0 plat, 90 rechtop, scherm naar je toe). Kolommen = assen van de telefoon. */
+    static float[] pose(double h, double tilt) {
+        double a = Math.toRadians(h), b = Math.toRadians(tilt), s = Math.sin(a), c = Math.cos(a);
+        double[] x = {c, -s, 0}, y = {s * Math.cos(b), c * Math.cos(b), Math.sin(b)}, z = {-s * Math.sin(b), -c * Math.sin(b), Math.cos(b)};
+        return new float[]{(float) x[0], (float) y[0], (float) z[0], (float) x[1], (float) y[1], (float) z[1], (float) x[2], (float) y[2], (float) z[2]};
+    }
+
+    static void heading() {
+        int bad = 0;
+        for (int h = 0; h < 360; h += 5) for (int tilt = 0; tilt <= 100; tilt += 10) if (Math.abs(Heading.diff(Heading.of(pose(h, tilt), 0), h)) > 0.01) bad++;
+        eq(0, bad, "kijkrichting plat, schuin en rechtop, alle kanten op");
+        // liggend scherm: de rechterkant van de telefoon is de bovenkant van het scherm
+        eq(90L, Math.round(Heading.of(pose(0, 0), 90)), "scherm kwartslag");
+        eq(270L, Math.round(Heading.of(pose(0, 0), 270)), "scherm andere kwartslag");
+        eq(180L, Math.round(Heading.of(pose(0, 0), 180)), "scherm op zijn kop");
+        eq(true, Double.isNaN(Heading.of(new float[9], 0)), "geen meting is geen richting");
+        eq(-20.0, Heading.diff(350, 10), "over het noorden terug");
+        eq(20.0, Heading.diff(10, 350), "over het noorden heen");
+        eq(10.0, Heading.norm(370), "rond");
+        eq(355.0, Heading.norm(-5), "rond onder nul");
+        eq(12, Heading.error(0, 3, 48, 48), "goed geijkt");
+        eq(17, Heading.error(0.3f, 3, 48, 48), "eigen schatting van de sensor");
+        eq(40, Heading.error(0.1f, 1, 48, 48), "slecht geijkt wint van een mooie schatting");
+        eq(90, Heading.error(0.1f, 0, 48, 48), "onbetrouwbaar");
+        eq(20, Heading.error(-1, -1, 0, 48), "nog niets bekend");
+        eq(35, Heading.error(0.1f, 3, 60, 48), "metaal in de buurt");
+        eq(70, Heading.error(0.1f, 3, 90, 48), "magneet of liftmast");
+        eq(70, Heading.error(0.1f, 3, 25, 48), "veld weg");
+    }
+
     public static void main(String[] args) throws Exception {
         format();
         f1();
@@ -282,6 +312,7 @@ public class FirnTest {
         gaps();
         battery();
         assets();
+        heading();
         System.out.println(checks + " controles, " + failed + " fout");
         if (failed > 0) System.exit(1);
     }

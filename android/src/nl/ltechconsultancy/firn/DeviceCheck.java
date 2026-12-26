@@ -31,6 +31,7 @@ final class DeviceCheck implements SensorEventListener, LocationListener {
             Sensor.TYPE_MAGNETIC_FIELD, Sensor.TYPE_STEP_COUNTER};
 
     private final Context c;
+    private final Compass compass;
     private final double[] value = new double[5];
     private final long[] at = new long[5];
 
@@ -44,8 +45,9 @@ final class DeviceCheck implements SensorEventListener, LocationListener {
     private JSONObject lastRec;
     private String lastRecKey;
 
-    DeviceCheck(Context c) {
+    DeviceCheck(Context c, Compass compass) {
         this.c = c.getApplicationContext();
+        this.compass = compass;
     }
 
     /** deviceTest(on) van het web. Main thread. */
@@ -68,6 +70,7 @@ final class DeviceCheck implements SensorEventListener, LocationListener {
             return;
         }
         running = run;
+        compass.want(Compass.CHECK, run);
         SensorManager sm = c.getSystemService(SensorManager.class);
         if (run) {
             synchronized (this) {
@@ -187,6 +190,7 @@ final class DeviceCheck implements SensorEventListener, LocationListener {
             sensors.put(NAMES[i], o);
         }
         out.put("sensors", sensors);
+        out.put("compass", compass.json());
 
         Location l = location;
         RecorderService rec = RecorderService.instance;

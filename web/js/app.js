@@ -67,7 +67,7 @@ window.onFirnBack = () => {
   go({ dag: 'dagen', toestel: native.has() ? 'opnemen' : 'info' }[name] || 'kaart');
   return true;
 };
-window.onFirnEvent = () => { pull(); nav(); page.refresh?.(); if (name === 'kaart') kaart.live(); update.sync(); };
+window.onFirnEvent = e => { pull(); nav(); page.refresh?.(); if (name === 'kaart') kaart.live(); update.sync(); dispatchEvent(new CustomEvent('firn.android', { detail: e?.type })); };
 window.addEventListener('hashchange', route);
 
 /** Liftstatus vaker: alleen als de kaart of Sneeuw in beeld is, of tijdens navigatie (dan ook met het scherm uit). live.js bewaakt hoe vaak er echt iets gehaald wordt. */

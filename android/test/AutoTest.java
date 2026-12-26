@@ -206,6 +206,91 @@ public class AutoTest {
         Rec.active = null;
         s.shutdown();
 
+        // aanloop van de navigatie: 18 km rijden naar het dalstation, met het scherm uit. Geen opname, zuinig met gps, op tijd wakker
+        for (boolean auto : new boolean[]{false, true}) {
+            phone(auto, 9);
+            if (!auto) {
+                Rec.active = null;
+                s.shutdown();
+            }
+            Rec.store = new TrackStore(Files.createTempDirectory("firn").toFile());
+            double bx = Terrain.x(12.11496), by = Terrain.y(47.2417);
+            Sim.world = w = new Simple(new double[]{bx + 18_000, by + 3000}, new double[]{bx, by});
+            Rec.goal = new Way.Goal(47.2417, 12.11496, "Sonnwendkopfbahn", Rec.now() + 6 * 3600_000L);
+            Rec.navigating = true;
+            Rec.over = Rec.sent = 0;
+            List<double[]> got = new ArrayList<>(); // tijd, afstand tot het begin
+            Rec.page = l -> got.add(new double[]{Sim.elapsed, Math.hypot(Terrain.x(l.getLongitude()) - bx, Terrain.y(l.getLatitude()) - by)});
+            if (!auto) s = new RecorderService();
+            s.onStartCommand(new Intent("x"), 0, 1);
+            String how = auto ? "met Automatisch: " : "";
+            g = Sim.gpsMs;
+            sec(1800);
+            FirnTest.ok(Sim.gpsMs - g < 1800_000 * 0.12, how + "een half uur in het hotel: gps " + (Sim.gpsMs - g) / 1000 + " s");
+            FirnTest.ok(Rec.sent >= 5, how + "wel af en toe een plek: " + Rec.sent);
+            g = Sim.gpsMs;
+            got.clear();
+            double len = Math.hypot(18_000, 3000);
+            go(25, (long) ((len - 700) / 25));
+            FirnTest.ok(got.stream().anyMatch(q -> q[1] > 700 && q[1] < 2500), how + "onderweg op tijd wakker, laatste op " + (got.isEmpty() ? "-" : (int) got.get(got.size() - 1)[1]) + " m");
+            FirnTest.ok(Sim.gpsMs - g < 700_000 * 0.5, how + "tijdens de rit: gps " + (Sim.gpsMs - g) / 1000 + " s");
+            got.clear();
+            go(8, 87);
+            FirnTest.ok(got.size() >= (auto ? 70 : 80), how + "bij het begin elke seconde een meting: " + got.size());
+            FirnTest.ok(Rec.active == null && Rec.store.list().isEmpty(), how + "de autorit is geen opname");
+            // de pagina zegt: aangekomen
+            Rec.active = "" + Rec.now();
+            Rec.store.file(Rec.active).createNewFile();
+            s.begun();
+            Rec.goal = null;
+            s.visible(false);
+            w.a[0] = bx; w.a[1] = by; w.b[0] = Terrain.x(12.10825); w.b[1] = Terrain.y(47.25564); w.s = 0; // de lift in
+            Rec.sent = 0;
+            go(5, 120);
+            FirnTest.ok(points() >= 112 && points() <= 121, how + "vanaf het begin een gewone opname: " + points());
+            FirnTest.ok(Rec.sent >= 112 && Rec.sent <= 122, how + "en elke meting één keer naar de pagina: " + Rec.sent);
+            FirnTest.ok(s.modeJson().contains("gewoon"), how + "niet bundelen tijdens de route");
+            Rec.navigating = false;
+            Rec.auto = false;
+            Rec.active = null;
+            Rec.page = null;
+            s.shutdown();
+            FirnTest.ok(!Sim.registered() && Sim.alarms.isEmpty() && Sim.triggers.isEmpty(), how + "uit is echt uit");
+        }
+        // in het hotel vlak bij een lift: stil is zuinig, vertrekken wordt gezien
+        phone(false, 8);
+        Rec.active = null;
+        s.shutdown();
+        Rec.goal = new Way.Goal(47.27, 12.0, "Ergens", Rec.now() + 6 * 3600_000L);
+        Rec.navigating = true;
+        s = new RecorderService();
+        s.onStartCommand(new Intent("x"), 0, 1);
+        g = Sim.gpsMs;
+        sec(3600);
+        FirnTest.ok(Sim.gpsMs - g < 3600_000 * 0.12, "een uur in het hotel naast de lift: gps " + (Sim.gpsMs - g) / 1000 + " s");
+        Rec.sent = 0;
+        go(1.4, 200);
+        FirnTest.ok(Rec.sent >= 120, "vertrokken: weer elke seconde, " + Rec.sent);
+        s.shutdown();
+
+        // niet aangekomen: stopt vanzelf op de afgesproken tijd, ook zonder ontvangst
+        phone(false, 21);
+        Rec.active = null;
+        s.shutdown();
+        w.cover = 2;
+        Rec.goal = new Way.Goal(47.2417, 12.11496, "Sonnwendkopfbahn", Rec.now() + 3 * 3600_000L);
+        Rec.navigating = true;
+        Rec.over = 0;
+        s = new RecorderService();
+        s.onStartCommand(new Intent("x"), 0, 1);
+        g = Sim.gpsMs;
+        sec(3 * 3600 - 60);
+        FirnTest.ok(Rec.over == 0 && Sim.gpsMs - g < 3 * 3600_000 * 0.2, "binnen zonder ontvangst: gps " + (Sim.gpsMs - g) / 1000 + " s in 3 uur");
+        sec(120);
+        FirnTest.eq(1, Rec.over, "de aanloop loopt niet de hele nacht door");
+        FirnTest.ok(!Sim.registered() && Sim.alarms.isEmpty(), "daarna staat alles uit");
+        s.shutdown();
+
         // geen bewegingssensor: geen pauze, wel beginnen
         phone(true, 9);
         Rec.auto = false;

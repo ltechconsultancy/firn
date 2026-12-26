@@ -1,13 +1,15 @@
 // Nep-FirnNative volgens het contract in het plan. Draait in de pagina; Playwright zet window.__firn vóór dit script.
 (() => {
   const F = window.__firn, S = JSON.stringify, tracks = F.tracks, log = (window.__log = []);
-  let rec = F.recording || null, test = 0, nav = 0;
+  let rec = F.recording || null, test = 0, nav = 0, goal = null;
   const A = { on: false, state: null, since: null, rest: null, day: null, sensor: true, ...F.auto };
   const now = () => Date.now();
   const rows = t => t.rows ||= t.csv.split('\n').filter(Boolean);
   const cut = t => { if (t.id !== rec) return t.csv; const l = rows(t), n = now(); let a = 0, b = l.length; while (a < b) { const m = (a + b) >> 1; +l[m].slice(0, 13) <= n ? (a = m + 1) : (b = m); } t.n = a; return l.slice(0, a).join('\n') + (a ? '\n' : ''); };
   const sens = (o, slow) => { if (!o) return { present: false, name: null, value: null, ageMs: null }; const on = test && now() - test > 700 && o.value != null && !slow; return { present: true, name: o.name, value: on ? o.value : null, ageMs: on ? 40 : null, ...(o.needsPermission ? { needsPermission: true } : {}) }; };
-  const d = F.device;
+  const d = F.device; let beat = 0;
+  const turn = () => beat && window.onFirnCompass?.(F.compass.h, F.compass.err);
+  window.__kompas = (h, err = 10) => { F.compass = { h, err }; turn(); };
   // ---- weergave (Theme.java). De telefoon = colorScheme van de browser, of window.__telefoon(donker) als de WebView zijn media query niet bijwerkt.
   // Zoals Android 12+: na setTheme verandert de stand pas even later, met window.onFirnTheme. De keuze blijft bewaard na herladen.
   const mq = matchMedia('(prefers-color-scheme: dark)'), M = { get: () => localStorage.getItem('__nep_weergave') || F.theme || 'auto', set: m => localStorage.setItem('__nep_weergave', m) };
@@ -18,7 +20,7 @@
     theme: () => { held ??= night(); return S({ mode: M.get(), dark: held }); },
     setTheme: m => { log.push(['setTheme', m]); M.set(m); setTimeout(turned, 60); return S({ ok: true }); },
     state: () => { const t = rec && tracks.find(x => x.id === rec); let f = null; if (t) { cut(t); const r = t.n && rows(t)[t.n - 1].split(','); if (r) f = { t: +r[0], lat: +r[1], lon: +r[2], alt: +r[3], speed: r[5] ? +r[5] : null, acc: +r[6] }; }
-      return S({ recording: !!rec, id: rec, startedAt: rec ? +rec : null, points: t ? t.n : 0, lastFix: f, baro: !!d.sensors.pressure, perm: { ...d.perm, battery: d.battery.unrestricted }, gps: d.gnss.enabled, version: '0.3.0', auto: { on: A.on, state: rec ? (A.state === 'pauze' ? 'pauze' : 'opnemen') : A.on ? 'wacht' : 'uit', since: A.since || (rec ? +rec : now()), rest: A.on && !rec ? A.rest : null, day: A.day, sensor: A.sensor }, navigating: !!nav, voice: nav ? (F.voice === false ? 'geen' : 'ok') : 'uit' }); },
+      return S({ recording: !!rec, id: rec, startedAt: rec ? +rec : null, points: t ? t.n : 0, lastFix: f, baro: !!d.sensors.pressure, perm: { ...d.perm, battery: d.battery.unrestricted }, gps: d.gnss.enabled, version: '0.3.0', auto: { on: A.on, state: rec ? (A.state === 'pauze' ? 'pauze' : 'opnemen') : A.on ? 'wacht' : 'uit', since: A.since || (rec ? +rec : now()), rest: A.on && !rec ? A.rest : null, day: A.day, sensor: A.sensor }, navigating: !!nav || !!goal, approach: !!goal, voice: nav ? (F.voice === false ? 'geen' : 'ok') : 'uit' }); },
     start: () => { log.push(['start']); if (!d.perm.location) return S({ ok: false, reason: 'permission' }); if (!d.gnss.enabled) return S({ ok: false, reason: 'gps_off' }); rec = String(now()); tracks.unshift({ id: rec, csv: '' }); setTimeout(() => window.onFirnEvent?.({ type: 'state' })); return S({ ok: true }); },
     stop: () => { log.push(['stop']); const t = tracks.find(x => x.id === rec); if (t) { t.csv = cut(t); t.rows = null; } rec = null; A.state = null; if (A.on) A.rest = now() + 12 * 3600e3; return S({ ok: true }); },
     listTracks: () => S([...tracks].sort((a, b) => b.id - a.id).map(t => { const c = cut(t), l = c.lastIndexOf('\n', c.length - 2); return { id: t.id, startedAt: +t.id, endedAt: +c.slice(l + 1, l + 14) || +t.id, points: rows(t).length, bytes: c.length }; })),
@@ -26,8 +28,10 @@
     deleteTrack: id => { log.push(['delete', id]); const i = tracks.findIndex(x => x.id === id); if (i < 0 || id === rec) return S({ ok: false }); tracks.splice(i, 1); return S({ ok: true }); },
     share: (name, mime, text) => { log.push(['share', name, mime, text]); return S({ ok: true }); },
     openSettings: w => { log.push(['settings', w]); return S({ ok: true }); }, keepScreenOn: on => { log.push(['screen', on]); return S({ ok: true }); },
+    // kompas (Compass.java). native: { compass: { h, err } } of later window.__kompas(h, err); null = geen kompas. err loopt mee zoals Android hem geeft.
+    compass: (on, lat, lon) => { log.push(['compass', on, lat, lon]); clearInterval(beat); beat = 0; if (!F.compass) return S({ ok: false, reason: 'none' }); if (on) { beat = setInterval(turn, 400); setTimeout(turn, 20); } return S({ ok: true }); },
     deviceTest: on => { log.push(['deviceTest', on]); test = on ? now() : 0; return S({ ok: true }); },
-    device: () => { const g = d.gnss, on = test && now() - test > 900 && g.enabled && d.perm.location && g.acc != null; return S({ model: d.model, android: d.android, sensors: Object.fromEntries(['pressure', 'accelerometer', 'gyroscope', 'magnetometer', 'stepCounter'].map(k => [k, sens(d.sensors[k], k === 'stepCounter' && !d.walk)])), gnss: { enabled: g.enabled, satsSeen: on ? g.satsSeen : 0, satsUsed: on ? g.satsUsed : 0, dualFreq: on ? g.dualFreq : null, acc: on ? g.acc : null, ageMs: on ? 300 : null }, battery: d.battery, perm: d.perm, storageFreeMb: d.storageFreeMb, recorder: d.recorder ? { ...d.recorder, active: !!rec } : null, lastRecording: d.lastRecording }); },
+    device: () => { const g = d.gnss, on = test && now() - test > 900 && g.enabled && d.perm.location && g.acc != null; return S({ model: d.model, android: d.android, compass: { present: !!d.compass, heading: null, error: null, ageMs: null, ...(d.compass && test && now() - test > 700 ? { ...d.compass, ageMs: 40 } : {}) }, sensors: Object.fromEntries(['pressure', 'accelerometer', 'gyroscope', 'magnetometer', 'stepCounter'].map(k => [k, sens(d.sensors[k], k === 'stepCounter' && !d.walk)])), gnss: { enabled: g.enabled, satsSeen: on ? g.satsSeen : 0, satsUsed: on ? g.satsUsed : 0, dualFreq: on ? g.dualFreq : null, acc: on ? g.acc : null, ageMs: on ? 300 : null }, battery: d.battery, perm: d.perm, storageFreeMb: d.storageFreeMb, recorder: d.recorder ? { ...d.recorder, active: !!rec } : null, lastRecording: d.lastRecording }); },
     // ---- automatisch opnemen (AUTO). Een test zet de stand met auto: { on, state, since, rest, day, sensor }.
     auto: on => { log.push(['auto', on]); if (on && !d.perm.location) return S({ ok: false, reason: 'permission' }); if (on && !d.gnss.enabled) return S({ ok: false, reason: 'gps_off' }); A.on = on; A.rest = null; return S({ ok: true }); },
     goOn: () => { log.push(['goOn']); const t = tracks.find(x => x.id === A.day); if (!t) return S({ ok: false, reason: 'gone' }); rec = A.day; A.day = null; A.state = 'opnemen'; return S({ ok: true }); },
@@ -36,8 +40,10 @@
     // ---- navigeren (AUTO). Metingen komen uit het lopende spoor; een test kan ook zelf window.onFirnFix({...}) aanroepen.
     say: text => { log.push(['say', text]); return S(F.voice === false ? { ok: false, reason: 'voice' } : { ok: true }); },
     vibrate: p => { log.push(['vibrate', JSON.parse(p)]); return S({ ok: true }); },
+    // aanloop (Way.java): wel metingen, geen opname. De test geeft ze zelf met window.onFirnFix.
+    approach: o => { const g = JSON.parse(o); log.push(['approach', g]); if (!d.perm.location) return S({ ok: false, reason: 'permission' }); if (!d.gnss.enabled) return S({ ok: false, reason: 'gps_off' }); goal = g; return S({ ok: true }); },
     navigate: on => {
-      log.push(['navigate', on]);
+      log.push(['navigate', on]); goal = null;
       if (on && !rec) { const r = JSON.parse(window.FirnNative.start()); if (!r.ok) return S(r); }
       clearInterval(nav); nav = 0;
       let last = 0;

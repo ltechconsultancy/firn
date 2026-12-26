@@ -120,6 +120,34 @@ public class RecorderService extends Service implements LocationListener, Sensor
         @Override public void onProviderDisabled(String provider) {}
     };
 
+    // ---- aanloop van de navigatie: metingen voor de pagina, zonder opname (Way)
+    private Way way;
+    private boolean wayOn;
+    private long wayAt;
+    private PowerManager.WakeLock wayLock;
+    private final LocationListener wayFix = new LocationListener() {
+        @Override public void onLocationChanged(Location l) {
+            synchronized (lock) {
+                if (thread == null || !wayOn) return;
+                wayLock.acquire(60_000);
+                toPage(l, SystemClock.elapsedRealtime());
+                way();
+            }
+        }
+        @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
+        @Override public void onProviderEnabled(String provider) {}
+        @Override public void onProviderDisabled(String provider) {}
+    };
+    private final AlarmManager.OnAlarmListener wayAlarm = () -> {
+        synchronized (lock) {
+            wayAt = 0;
+            if (thread == null) return;
+            if (way != null) way.tick(SystemClock.elapsedRealtime());
+            way();
+        }
+    };
+    private final Runnable wayTimer = wayAlarm::onAlarm;
+
     private long screenOnMs, screenOnSince = -1;
     private BroadcastReceiver screen;
 
@@ -142,7 +170,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
             Rec.abandon(this);
             active = null;
         }
-        if (active == null && !on) {
+        if (active == null && !on && Rec.goal == null) {
             shutdown();
             return START_NOT_STICKY;
         }
@@ -157,7 +185,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
             shutdown();
             return START_NOT_STICKY;
         }
-        Rec.watchdog(this, true);
+        if (active != null || on) Rec.watchdog(this, true);
         if (restarted && active == null) {
             Rec.showBroken(this); // in de wachtstand is niet te zien of de locatie het nog doet
         } else if (restarted) {
@@ -201,6 +229,8 @@ public class RecorderService extends Service implements LocationListener, Sensor
             wake.setReferenceCounted(false);
             nudge = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "firn:seintje");
             nudge.setReferenceCounted(false);
+            wayLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "firn:onderweg");
+            wayLock.setReferenceCounted(false);
 
             SensorManager sm = getSystemService(SensorManager.class);
             baro = sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_PRESSURE);
@@ -233,8 +263,78 @@ public class RecorderService extends Service implements LocationListener, Sensor
             step(() -> {
                 auto.enable(Rec.auto(this), Rec.rest(this), now, t);
                 if (more) auto.started(seen, now, t);
-                auto.navigating(Rec.navigating, now, t);
+                auto.navigating(riding(), now, t);
             });
+        }
+    }
+
+    /** Navigeren over de route zelf. In de aanloop weet Automatisch van niets: die mag gewoon pauzeren en de dag afsluiten. */
+    private static boolean riding() {
+        return Rec.navigating && Rec.goal == null;
+    }
+
+    /** Main thread: bij het begin van de route begint de opname. Deze service draait al, dus dat mag ook met het scherm uit. */
+    void begun() {
+        String active = Rec.activeId(this);
+        if (active == null || instance != this) return;
+        try {
+            listen(active, false);
+        } catch (IOException | RuntimeException e) {
+            Log.w(Rec.TAG, "opname", e);
+            Rec.showBroken(this);
+            return;
+        }
+        Rec.watchdog(this, true);
+        notified = "";
+        notification(Rec.gpsOn(this));
+        Rec.changed();
+    }
+
+    // ------------------------------------------------------------------ aanloop: doen wat 'way' zegt
+
+    private void toPage(Location l, long now) {
+        Rec.fix(l);
+        if (way != null) way.fix(l.getLatitude(), l.getLongitude(), l.hasSpeed() ? l.getSpeed() : Double.NaN, l.hasAccuracy() ? l.getAccuracy() : 999, now);
+    }
+
+    private void wayOff() {
+        if (!wayOn) return;
+        wayOn = false;
+        getSystemService(LocationManager.class).removeUpdates(wayFix);
+        wayLock.acquire(4000); // de pagina moet de laatste meting nog verwerken
+    }
+
+    /** Onder 'lock'. Neemt de opname of Automatisch zelf al metingen, dan gaan die ook naar de pagina en is dit niet nodig. */
+    private void way() {
+        Way.Goal g = Rec.goal;
+        long now = SystemClock.elapsedRealtime();
+        if (g != null && Rec.now() >= g.until) {
+            Rec.goalOver(this, g);
+            g = null;
+        }
+        if (g == null) way = null;
+        else if (way == null || way.goal != g) way = new Way(g, Rec.terrain(this), Rec.visible, now);
+        boolean on = way != null && way.gps && gps == UIT;
+        if (!on) wayOff();
+        else if (!wayOn) {
+            wayOn = true;
+            wayLock.acquire(60_000);
+            try {
+                getSystemService(LocationManager.class).requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, wayFix, thread.getLooper());
+            } catch (RuntimeException e) {
+                Log.w(Rec.TAG, "aanloop", e);
+            }
+        }
+        long at = way == null ? 0 : Math.max(now + 200, Math.min(way.wakeAt, now + g.until - Rec.now()));
+        if (at == 0 ? wayAt == 0 : wayAt != 0 && at >= wayAt - 500 && at <= wayAt + (way.gps ? 20_000 : 500)) return; // niet elke seconde een nieuwe wekker
+        wayAt = at;
+        h.removeCallbacks(wayTimer);
+        AlarmManager am = getSystemService(AlarmManager.class);
+        if (at == 0) am.cancel(wayAlarm);
+        else try {
+            am.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, "firn:aanloop", wayAlarm, h);
+        } catch (RuntimeException e) {
+            h.postDelayed(wayTimer, at - now);
         }
     }
 
@@ -244,7 +344,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
         // slaapt de processor, dan moet ook de barometer zijn metingen kunnen opsparen
         boolean baroFits = baro == null || baro.getFifoReservedEventCount() >= 16 || baro.getFifoMaxEventCount() >= 100;
         String never = Rec.batchNever(this);
-        gate = new BatchGate(Rec.visible || Rec.navigating, never != null ? never : baroFits ? null : "baro", SystemClock.elapsedRealtime());
+        gate = new BatchGate(Rec.visible || riding(), never != null ? never : baroFits ? null : "baro", SystemClock.elapsedRealtime());
     }
 
     /** Einde van een opname: onthouden hoe het bundelen ging. */
@@ -262,6 +362,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
         r.run();
         while (!auto.events.isEmpty()) handle(auto.events.remove(0));
         if (thread == null) return;
+        if (auto.gps) wayOff();
         setGps(!auto.gps ? UIT : auto.state == Auto.OPNEMEN ? NEEM_OP : KIJK);
         rough(auto.state != Auto.WACHT || !Rec.auto(this) ? UIT : auto.coarse ? VRAAG : MEE);
         arm(auto.motion, auto.quick);
@@ -287,6 +388,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
             Rec.watchdog(this, true);
             Rec.changed();
         }
+        way();
     }
 
     private void handle(Auto.Event e) {
@@ -501,9 +603,10 @@ public class RecorderService extends Service implements LocationListener, Sensor
             synchronized (lock) {
                 if (thread == null) return;
                 long now = SystemClock.elapsedRealtime();
-                step(() -> auto.navigating(Rec.navigating, now, Rec.now()));
+                if (way != null) way.visible(v, now);
+                step(() -> auto.navigating(riding(), now, Rec.now()));
                 int was = gate.mode();
-                gate.visible(v || Rec.navigating, now);
+                gate.visible(v || riding(), now);
                 if (gate.mode() != was) switchMode();
             }
         });
@@ -678,7 +781,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
             last = l;
             added = true;
             if (!single) oldest = Math.max(oldest, now - at);
-            Rec.fix(l);
+            toPage(l, now);
             step(() -> auto.fix(l.getTime(), l.getLatitude(), l.getLongitude(), l.hasAltitude() ? l.getAltitude() : Double.NaN,
                     l.hasSpeed() ? l.getSpeed() : Double.NaN, l.hasAccuracy() ? l.getAccuracy() : 999, now));
         }
@@ -714,7 +817,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
             peek.remove(0);
             peekBaro.remove(0);
         }
-        Rec.fix(l);
+        toPage(l, now);
         step(() -> auto.fix(l.getTime(), l.getLatitude(), l.getLongitude(), l.hasAltitude() ? l.getAltitude() : Double.NaN,
                 l.hasSpeed() ? l.getSpeed() : Double.NaN, l.hasAccuracy() ? l.getAccuracy() : 999, now));
     }
@@ -758,13 +861,13 @@ public class RecorderService extends Service implements LocationListener, Sensor
 
     private void notification(boolean gpsOn) {
         TrackWriter w = writer;
-        String text = gpsOn + Rec.km(w == null ? 0 : w.distanceM()) + autoState();
+        String text = gpsOn + Rec.km(w == null ? 0 : w.distanceM()) + autoState() + (Rec.goal == null ? "" : Rec.goal.label);
         if (text.equals(notified)) return;
         notified = text;
         Rec.notificationManager(this).notify(Rec.NID_REC, notice(gpsOn));
     }
 
-    private Notification notice(boolean gpsOn) {
+    Notification notice(boolean gpsOn) {
         String active = Rec.activeId(this);
         if (active == null) return Rec.waiting(this, gpsOn);
         TrackWriter w = writer;
@@ -851,6 +954,10 @@ public class RecorderService extends Service implements LocationListener, Sensor
                 if (!pending.isEmpty()) release(); // kan nog iets aanzetten, dus vóór het opruimen
                 getSystemService(LocationManager.class).removeUpdates(this);
                 getSystemService(LocationManager.class).removeUpdates(rough);
+                wayOff();
+                way = null;
+                wayAt = 0;
+                getSystemService(AlarmManager.class).cancel(wayAlarm);
                 getSystemService(AlarmManager.class).cancel(silent);
                 getSystemService(AlarmManager.class).cancel(autoAlarm);
                 arm(false, false);
@@ -868,6 +975,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
             }
             if (wake != null && wake.isHeld()) wake.release();
             if (nudge != null && nudge.isHeld()) nudge.release();
+            if (wayLock != null && wayLock.isHeld()) wayLock.release();
             w = writer;
             closeTrack();
         }

@@ -141,6 +141,19 @@ final class Bridge {
         return OK;
     }
 
+    // ------------------------------------------------------------------ weergave
+
+    /** {"mode":"auto|light|dark","dark":bool}. dark = wat Android nu aanhoudt; bij auto is dat de telefoon. Daarna window.onFirnTheme(dark) bij elke wissel. */
+    @JavascriptInterface public String theme() {
+        return a.pageOk ? "{\"mode\":\"" + Theme.mode(a) + "\",\"dark\":" + Theme.night(a) + "}" : "{}";
+    }
+
+    @JavascriptInterface public String setTheme(String mode) {
+        if (!a.pageOk || !Theme.save(a, mode)) return FAIL;
+        a.runOnUiThread(a::theme);
+        return OK;
+    }
+
     // ------------------------------------------------------------------ automatisch opnemen
 
     @JavascriptInterface public String auto(boolean on) {

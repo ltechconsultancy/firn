@@ -86,7 +86,8 @@ wordt alleen bijgewerkt met het scherm aan, en meteen als het aangaat.
 
 **Web.** Alleen `firn.local` komt uit de APK en alleen die pagina kan bij `FirnNative` (andere links
 openen in de browser; frames en scripts van buiten zijn geblokkeerd met een CSP). Gewoon http wordt
-geweigerd. Wisselt de telefoon tussen licht en donker, dan laadt de pagina opnieuw.
+geweigerd. Wisselt licht en donker, dan blijft de pagina staan: `Theme.java` kleurt achtergrond en balken en
+meldt het met `window.onFirnTheme(dark)`. De keuze Weergave staat in de voorkeuren `ui` (`theme`).
 
 **Toestelcheck.** `lastRecording.longestGapS` telt ook het stuk tussen de laatste meting en stoppen mee,
 niet het wachten op de eerste fix. `expected` is 1 punt per seconde over diezelfde periode.
@@ -109,7 +110,11 @@ Er is geen emulator: alles hieronder is **alleen op de telefoon** te testen. Bui
 
 1. **Installeren en openen.** Kaart zichtbaar, ook in vliegtuigstand. Niets achter het camera-gaatje of
    de navigatiebalk. Noteer of openen tot kaart onder 2 s blijft.
-2. **Licht/donker** omzetten in het snelmenu: app volgt.
+2. **Weergave** (Kaartlagen, of de i-knop). Bij *Volg telefoon* licht/donker omzetten in het snelmenu: de app
+   wisselt mee, ook tijdens navigeren of terugkijken, en laadt niet opnieuw. Daarna telefoon donker + keuze Licht, en
+   andersom: klok en balkpictogrammen leesbaar, app helemaal sluiten en openen zonder flits en met het goede opstartscherm,
+   en de vraag "Opname stoppen?" in de gekozen kleur. Ook met de donkere modus van HyperOS voor alle apps aan, en
+   met automatisch donker op een tijdstip terwijl de app dicht is.
 3. **Terugknop/veeg:** sluit eerst een paneel, daarna pas de app.
 4. **Toestelcheck:** versnellingsmeter, gyroscoop, kompas en gps geven waarden; barometer "niet aanwezig".
    Ga terug: het gps-icoon in de statusbalk verdwijnt.

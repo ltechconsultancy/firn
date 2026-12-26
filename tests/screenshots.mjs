@@ -55,6 +55,11 @@ const L = [
   ['18-toestelcheck-met-barometer', { hash: '#toestel', native: { ...idle, device: BARO } }, async p => p.waitForSelector('[data-row=Barometer][data-st=ok]')],
   ['19-legenda-bronnen', { hash: '#info' }, async p => p.waitForSelector('h1')],
   ['20-geen-internet-oude-status', { ls: cam(11.803, 47.1655, 13) }, async (p, s) => { await p.waitForFunction(() => /stand 09:4/.test(document.querySelector('.low').textContent)); await s.ctx.setOffline(true); await p.evaluate(() => { window.__shift(22 * 3600e3); document.dispatchEvent(new Event('visibilitychange')); }); await item(p, 'runs', 'Harakiri'); await p.waitForTimeout(1500); await quiet(p); }],
+  // 106 tot 109: weergave. De telefoon staat hier steeds andersom dan de keuze: het bestand 'donker' is een lichte telefoon met keuze Donker
+  ['106-weergave-kaartlagen', { anders: true, bars: 'knoppen', ls: cam(11.803, 47.168, 13.2) }, async p => { await p.click('[data-act=layers]'); await quiet(p); }],
+  ['107-weergave-legenda', { anders: true, bars: 'knoppen', hash: '#info' }, async p => p.waitForSelector('.weergave')],
+  ['108-weergave-eigen-ondergrond', { anders: true, bars: 'knoppen', ls: { ...cam(11.803, 47.168, 13.2), lagen: { base: 'winter' } } }, async p => { await p.click('[data-act=layers]'); await quiet(p); }],
+  ['109-weergave-dag', { anders: true, bars: 'knoppen', hash: '#dag/' + T.old[0].id }, async p => { await p.waitForFunction(() => window.firnDay, null, { timeout: 90000 }); await p.waitForTimeout(3000); }],
   // 60 tot 66: automatisch opnemen. 62, 64 en 66 met de balk met drie knoppen
   ['60-automatisch-uit', { hash: '#opnemen' }, async p => p.waitForSelector('.auto')],
   ['61-automatisch-wacht', { hash: '#opnemen', native: { ...idle, auto: { on: true } } }, async p => p.waitForSelector('.auto')],
@@ -155,7 +160,7 @@ const L = [
 ];
 for (const m of modes) for (const [n, o, f] of L) {
   if (only.length && !only.some(x => n.startsWith(x))) continue;
-  const s = await open(b, { scale: 3.25, dark: m === 'donker', native: idle, ...o });
+  const s = await open(b, { scale: 3.25, dark: m === 'donker', native: idle, ...o, ...(o.anders ? { dark: m !== 'donker', native: { ...idle, theme: m === 'donker' ? 'dark' : 'light' } } : {}) });
   try { await ready(s.page); await f(s.page, s); await s.page.waitForTimeout(350); await shot(s.page, path.join(ROOT, 'screenshots', `${n}${m === 'donker' ? '-donker' : ''}.png`), m === 'donker'); if (s.errors.length) console.log(n, m, s.errors); } catch (e) { console.log('MISLUKT', n, m, e.message.slice(0, 200)); }
   await s.ctx.close();
 }

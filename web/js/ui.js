@@ -47,6 +47,7 @@ export const I = {
   behind: S('<circle cx="12" cy="12" r="8.500"/><path d="M12 7v10 M8 11l4-4 4 4"/>'),
   phone: S('<path d="M6 2h12v20H6z M10.5 18.5h3"/>'),
   sun: S('<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3 M12 19.5v3 M1.5 12h3 M19.5 12h3 M4.6 4.6l2 2 M17.4 17.4l2 2 M19.4 4.6l-2 2 M6.6 17.4l-2 2"/>'),
+  moon: S('<path d="M20 14.5A8.500 8.500 0 119.500 4 7 7 0 0020 14.500z"/>'),
   part: S('<circle cx="8" cy="8" r="3.5"/><path d="M8 1.5v1 M1.5 8h1 M3.4 3.4l.8.8 M12.6 3.4l-.8.8"/><path d="M7 20h11a3.5 3.5 0 000-7 5 5 0 00-9.6 1A3 3 0 007 20z"/>'),
   cloud: S('<path d="M7 19h11a4 4 0 000-8 6 6 0 00-11.5 1.5A3.3 3.3 0 007 19z"/>'),
   fog: S('<path d="M3 8h18 M5 13h14 M3 18h18"/>'),
@@ -88,6 +89,10 @@ export function toast(m) {
   t.textContent = m; t.hidden = false;
   clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 3500);
 }
+/** Is de app nu donker? Beslist in thema.js, volgens de keuze bij Weergave. */
+export const isDark = () => document.documentElement.dataset.thema === 'donker';
+/** Keuze Weergave, bij Kaartlagen en in de legenda. De tik (data-act=thema) wordt in app.js afgehandeld. */
+export const themeRow = () => `<div class="seg4 weer3" role="group" aria-label="Weergave">${[['auto', 'Volg telefoon', I.phone], ['light', 'Licht', I.sun], ['dark', 'Donker', I.moon]].map(([k, n, i]) => `<button data-act="thema" data-v="${k}" aria-pressed="${window.firnThema.mode === k}">${i}${n}</button>`).join('')}</div>`;
 export const store = {
   get(k, d = null) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* vol */ } },

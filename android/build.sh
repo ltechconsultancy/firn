@@ -4,8 +4,8 @@
 set -eu
 cd "$(dirname "$0")"
 
-VERSION_NAME="0.3.2"
-VERSION_CODE="6"
+VERSION_NAME="0.3.3"
+VERSION_CODE="7"
 MIN_SDK=29
 TARGET_SDK=35
 

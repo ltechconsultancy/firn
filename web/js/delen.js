@@ -1,5 +1,5 @@
 // Scherm Delen: afbeelding, video, je cijfers over je eigen clip, of een losse overlay. Alles wordt op de telefoon gemaakt.
-import { $, I, esc, num, store, toast } from './ui.js';
+import { $, I, esc, num, store, toast, isDark } from './ui.js';
 import * as native from './native.js';
 import { hm, day as dayName } from './live.js';
 import { bare } from './names.js';
@@ -18,7 +18,7 @@ const START = { tab: 'beeld', format: '9:16', secs: 15, mark: true, dark: null, 
 const SAVE = I.share.replace(/<path.*\/>/, '<path d="M12 2v12 M7 10l5 5 5-5 M4 14v7h16v-7"/>');
 let U = null, my = 0, who = ''; // je naam blijft alleen staan zolang de app open is
 export const _u = () => U;
-const O = () => U.o, opt = () => ({ ...U.o, dark: U.o.dark ?? matchMedia('(prefers-color-scheme: dark)').matches, name: who, all: U.whole });
+const O = () => U.o, opt = () => ({ ...U.o, dark: U.o.dark ?? isDark(), name: who, all: U.whole });
 const keep = () => { const { kind, ...o } = U.o; store.set('delen', o); };
 const mmss = (s, d = 0) => `${Math.floor(s / 60)}:${(s % 60).toFixed(d).padStart(d ? 3 + d : 2, '0').replace('.', ',')}`;
 
@@ -49,6 +49,7 @@ function frame() {
     <div class="dl-view" id="dl-view"><p class="small">Bezig met laden</p></div><div class="dl-opt" id="dl-opt"></div><div class="dl-bar" id="dl-bar"></div>`;
 }
 function draw() { sub(); options(); bar(); preview(); }
+addEventListener('firn.thema', () => { if (U?.ready && !U.busy && U.o.dark == null) { stale(); options(); bar(); preview(); } }); // zelf licht of donker gekozen: dan blijft het beeld zo
 function sub() { const d = U.d, s = d.seg; $('#dl-sub').textContent = d.race ? `Race op ${s.name}` : U.whole ? `${dayName(d.c.a)}, hele dag` : s ? `${bare(s.name, s.main?.r)}, ${hm(s.t0)}` : dayName(d.c.a); }
 
 // ---------- keuzes ----------

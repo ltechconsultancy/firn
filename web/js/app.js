@@ -56,6 +56,7 @@ document.addEventListener('click', e => {
   if (!b) return;
   if (b.dataset.go) { if (b.dataset.go === name) $('.page', view)?.scrollTo({ top: 0, behavior: 'smooth' }); else go(b.dataset.go); return; }
   if (b.dataset.act === 'close') return closeModal();
+  if (b.dataset.act === 'thema') { window.firnThema.set(b.dataset.v); for (const q of document.querySelectorAll('[data-act=thema]')) q.setAttribute('aria-pressed', q.dataset.v === window.firnThema.mode); return; }
   page.acts?.[b.dataset.act]?.(b);
 });
 /** Terugknop van Android: eerst vensters dicht, dan een scherm terug. true = afgehandeld. */

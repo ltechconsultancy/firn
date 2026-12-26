@@ -8,7 +8,15 @@
   const cut = t => { if (t.id !== rec) return t.csv; const l = rows(t), n = now(); let a = 0, b = l.length; while (a < b) { const m = (a + b) >> 1; +l[m].slice(0, 13) <= n ? (a = m + 1) : (b = m); } t.n = a; return l.slice(0, a).join('\n') + (a ? '\n' : ''); };
   const sens = (o, slow) => { if (!o) return { present: false, name: null, value: null, ageMs: null }; const on = test && now() - test > 700 && o.value != null && !slow; return { present: true, name: o.name, value: on ? o.value : null, ageMs: on ? 40 : null, ...(o.needsPermission ? { needsPermission: true } : {}) }; };
   const d = F.device;
+  // ---- weergave (Theme.java). De telefoon = colorScheme van de browser, of window.__telefoon(donker) als de WebView zijn media query niet bijwerkt.
+  // Zoals Android 12+: na setTheme verandert de stand pas even later, met window.onFirnTheme. De keuze blijft bewaard na herladen.
+  const mq = matchMedia('(prefers-color-scheme: dark)'), M = { get: () => localStorage.getItem('__nep_weergave') || F.theme || 'auto', set: m => localStorage.setItem('__nep_weergave', m) };
+  const night = () => (M.get() === 'auto' ? F.phone ?? mq.matches : M.get() === 'dark'); let held = null;
+  const turned = () => { const n = night(); if (n === held) return; held = n; window.onFirnTheme?.(n); };
+  mq.addEventListener('change', turned); window.__telefoon = d => { F.phone = d; turned(); };
   window.FirnNative = {
+    theme: () => { held ??= night(); return S({ mode: M.get(), dark: held }); },
+    setTheme: m => { log.push(['setTheme', m]); M.set(m); setTimeout(turned, 60); return S({ ok: true }); },
     state: () => { const t = rec && tracks.find(x => x.id === rec); let f = null; if (t) { cut(t); const r = t.n && rows(t)[t.n - 1].split(','); if (r) f = { t: +r[0], lat: +r[1], lon: +r[2], alt: +r[3], speed: r[5] ? +r[5] : null, acc: +r[6] }; }
       return S({ recording: !!rec, id: rec, startedAt: rec ? +rec : null, points: t ? t.n : 0, lastFix: f, baro: !!d.sensors.pressure, perm: { ...d.perm, battery: d.battery.unrestricted }, gps: d.gnss.enabled, version: '0.3.0', auto: { on: A.on, state: rec ? (A.state === 'pauze' ? 'pauze' : 'opnemen') : A.on ? 'wacht' : 'uit', since: A.since || (rec ? +rec : now()), rest: A.on && !rec ? A.rest : null, day: A.day, sensor: A.sensor }, navigating: !!nav, voice: nav ? (F.voice === false ? 'geen' : 'ok') : 'uit' }); },
     start: () => { log.push(['start']); if (!d.perm.location) return S({ ok: false, reason: 'permission' }); if (!d.gnss.enabled) return S({ ok: false, reason: 'gps_off' }); rec = String(now()); tracks.unshift({ id: rec, csv: '' }); setTimeout(() => window.onFirnEvent?.({ type: 'state' })); return S({ ok: true }); },

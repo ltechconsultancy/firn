@@ -9,7 +9,8 @@ import * as L_ from './lagen.js';
 const abs = p => new URL(p, document.baseURI).href;
 ML.setWorkerUrl(abs('vendor/maplibre-gl-worker.mjs'));
 export { ML };
-export const isDark = () => matchMedia('(prefers-color-scheme: dark)').matches;
+import { isDark } from './ui.js';
+export { isDark };
 const FONT = ['Noto Sans Medium'];
 export const BOUNDS = [[11.60, 47.02], [12.20, 47.42]];
 export const VALLEY = [[11.60, 47.04], [12.19, 47.37]];
@@ -180,10 +181,9 @@ export function createMap(el, { plain = false, bounds = null, camera = null, pad
   map.on('styleimagemissing', () => icons(map));
   map.on('style.load', () => icons(map));
   if (look && (look.base === 'lijnen' || look.tracks)) map.once('load', () => setLook(map, look));
-  const mq = matchMedia('(prefers-color-scheme: dark)');
   const onMode = () => { if (themeOf(map.firnLook) !== map.firnTheme) restyle(map); };
-  mq.addEventListener('change', onMode);
-  map.on('remove', () => mq.removeEventListener('change', onMode));
+  addEventListener('firn.thema', onMode);
+  map.on('remove', () => removeEventListener('firn.thema', onMode));
   return map;
 }
 export function restyle(map) { map.firnTheme = themeOf(map.firnLook); map.setStyle(style(map.firnTheme, map.firnPlain, map.firnLook), { diff: false }); map.fire('firn.mode'); }

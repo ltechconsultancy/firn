@@ -5,6 +5,16 @@
         <item name="android:colorAccent">#FF0A0A0A</item>
         <item name="android:windowLightStatusBar">@bool/light_bars</item>
         <item name="android:windowLightNavigationBar">@bool/light_bars</item>
+        <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+    <!-- Los van values-night: de keuze Weergave gaat voor de telefoon (Theme.java) -->
+    <style name="DialogLight" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#FF0A0A0A</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+    <style name="DialogDark" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#FFCAFC03</item>
+        <item name="android:forceDarkAllowed">false</item>
     </style>
 </resources>

@@ -1,5 +1,5 @@
 // Scherm Kaart: bediening over de kaart, info bij een tik, zoeken, gebiedskeuze.
-import { $, esc, I, km, num, fig, statusTag, store, toast, liftIcon, againBtn } from './ui.js';
+import { $, esc, I, km, num, fig, statusTag, store, toast, liftIcon, againBtn, themeRow } from './ui.js';
 import { AREAS, DIFF, LIFT, bare } from './names.js';
 import { D, facts, searchItems, search } from './data.js';
 import { when, fresh, refresh, look, loading, opening, openText } from './live.js';
@@ -204,6 +204,7 @@ function panel() {
   const l = map.firnLook, sc = $('#sheet .lagen') ? $('#sheet').scrollTop : 0;
   hide();
   card('lagen', '<h2 class="g">Kaartlagen</h2>', `<div class="lagen">
+    <h3>Weergave</h3>${themeRow()}${['auto', 'lijnen'].includes(l.base) ? '' : `<p class="small">De kaart blijft op ${L.BASES[l.base]}: die koos je bij Ondergrond.</p>`}
     <h3>Ondergrond</h3><div class="tiles">${Object.entries(L.BASES).map(([k, n]) => `<button data-act="base" data-v="${k}" aria-pressed="${l.base === k}"><i style="background:${SW[k][0]}"><u style="background:${SW[k][1]}"></u></i>${n}</button>`).join('')}</div>
     ${l.base === 'sat' ? '<p class="small">Zomerfoto. Werkt alleen met internet; bekeken stukken blijven bewaard.</p>' : ''}
     <h3>Erop</h3><button class="item" data-act="snow"><span class="g"><b>Sneeuwkaart</b><span class="small">${snowing() ? 'Staat aan. Tik om terug te gaan' : 'Verwacht, radar, ligt er nu'}</span></span><span class="ico">${I.next}</span></button>

@@ -125,6 +125,19 @@ public class AutoTest {
         w.v = 0;
     }
 
+    /** Grootste afstand tussen twee punten na elkaar. */
+    static double jump(String id) throws Exception {
+        double[] was = null;
+        double max = 0;
+        for (String l : Files.readAllLines(Rec.store.file(id).toPath())) {
+            String[] p = l.split(",");
+            double[] q = {Terrain.x(Double.parseDouble(p[2])), Terrain.y(Double.parseDouble(p[1]))};
+            if (was != null) max = Math.max(max, Math.hypot(q[0] - was[0], q[1] - was[1]));
+            was = q;
+        }
+        return max;
+    }
+
     static int points() throws Exception { return Rec.store.stats(Rec.active).points; }
 
     static void small() throws Exception {
@@ -146,6 +159,34 @@ public class AutoTest {
         FirnTest.ok(st.maxGapMs <= 2000, "pauze staat als 1 punt per seconde in het spoor, langste gat " + st.maxGapMs);
         sec(12 * 3600);
         FirnTest.ok(Rec.active != null && Rec.days.isEmpty(), "zonder Automatisch stopt niets vanzelf");
+        Rec.active = null;
+        s.shutdown();
+
+        // knop Pauze: meteen, nog even de hut in lopen, en vanzelf verder
+        phone(false, 9);
+        go(4, 60);
+        s.pause(true);
+        sec(1);
+        FirnTest.eq(Auto.PAUZE, s.autoState(), "knop Pauze");
+        go(1.2, 60);
+        sec(120);
+        FirnTest.eq(Auto.PAUZE, s.autoState(), "rustig naar binnen lopen is geen vertrek");
+        sec(1800);
+        FirnTest.ok(s.autoState() == Auto.PAUZE && !Sim.registered(), "daarna een gewone pauze, gps uit");
+        go(-4, 60);
+        FirnTest.eq(Auto.OPNEMEN, s.autoState(), "vertrokken: vanzelf verder");
+        st = Rec.store.stats(Rec.active);
+        FirnTest.ok(st.maxGapMs <= 2000, "geen gat in het spoor: " + st.maxGapMs);
+        FirnTest.ok(jump(Rec.active) < 25, "geen sprong in het spoor: " + jump(Rec.active));
+        s.pause(true);
+        sec(30);
+        s.pause(false);
+        sec(1);
+        FirnTest.eq(Auto.OPNEMEN, s.autoState(), "knop Verder");
+        s.pause(true);
+        sec(1);
+        go(8, 20);
+        FirnTest.eq(Auto.OPNEMEN, s.autoState(), "meteen wegskiën na Pauze: gewoon verder");
         Rec.active = null;
         s.shutdown();
 

@@ -1,0 +1,1186 @@
+L|arena|gondola||Sonnwendkopfbahn
+L|arena|platter||Filzstein II
+L|arena|gondola||Rosenalmbahn 1
+L|mayrhofen|magic_carpet||Lopende band
+L|arena|magic_carpet||Lopende band
+L|hochzillertal|chair_lift||8er Schnee-Express
+L|hochzillertal|chair_lift||2er Öfelerbahn
+L|hochzillertal|t-bar||Pfaffenbühel III
+L|arena|magic_carpet||Lopende band
+L|hintertux|t-bar||Olperer 2
+L|arena|magic_carpet||Lopende band
+L|arena|t-bar||Eberharters Almdorflift
+L|arena|chair_lift||Mitterlegerbahn
+L|arena|chair_lift||Speedy Filzsteinbahn
+L|hochzillertal|gondola||Wimbachexpress
+L|mayrhofen|chair_lift||8er Ahorn
+L|arena|t-bar||Plattenanger II
+L|hochzillertal|t-bar||Lamark II
+L|mayrhofen|cable_car||Ahornbahn
+L|hintertux|gondola||10er Tuxer Ferner
+L|mayrhofen|platter||Lämmerbichl
+L|spieljoch|chair_lift||Arzjochsesselbahn
+L|arena|chair_lift||Plattenkogel X-Press I
+L|arena|gondola||Königsleiten Gipfelbahn
+L|arena|gondola||Dorfbahn Königsleiten II
+L|spieljoch|t-bar||Onkeljochlift
+L|mayrhofen|chair_lift||6er Lämmerbichl
+L|mayrhofen|magic_carpet||Lopende band
+L|mayrhofen|chair_lift||6er Katzenmoos
+L|hochzillertal|chair_lift||Sonnenjet
+L|mayrhofen|rope_tow||Übungsland Penken
+L|arena|t-bar||Larchkopf
+L|hochzillertal|platter||Zirbenlift I
+L|hochzillertal|t-bar||Lamark I
+L|arena|chair_lift||Ebenfeld X-Press
+L|mayrhofen|platter||Filzenalmlift
+L|hochzillertal|chair_lift||2er Pfaffenbühel
+L|mayrhofen|mixed_lift||Kombibahn Penken
+L|hochzillertal|t-bar||Marendalmlift I
+L|mayrhofen|cable_car||150er Tux
+L|arena|gondola||Dorfbahn Gerlos II
+L|hochzillertal|gondola||Hochzillertal I
+L|arena|chair_lift||Plattenkogel X-Press II
+L|hochzillertal|gondola||8er Jet
+L|mayrhofen|chair_lift||8er Tappenalmbahn
+L|arena|drag_lift||Sleeplift
+L|spieljoch|magic_carpet||Skischullift
+L|mayrhofen|chair_lift||8er Horbergjoch
+L|hochzillertal|gondola||Hochzillertal II
+L|arena|gondola||Karspitzbahn I
+L|hintertux|t-bar||Olperer 1
+L|arena|cable_car||Gerlossteinbahn
+L|mayrhofen|gondola||Möslbahn I
+L|mayrhofen|chair_lift||6er Gerent
+L|arena|magic_carpet||Lopende band
+L|arena|chair_lift||Teufeltal
+L|arena|magic_carpet||Lopende band
+L|mayrhofen|chair_lift||6er Wanglspitz
+L|hintertux|chair_lift||Sommerberg
+L|mayrhofen|gondola||Penkenbahn
+L|arena|rope_tow||Märchenwald Babylift
+L|hintertux|gondola||Gefrorene Wand
+L|hochzillertal|chair_lift||6er Mizunbahn
+L|arena|t-bar||Handlalmlift
+L|spieljoch|chair_lift||Onkeljochsesselbahn
+L|mayrhofen|gondola||Rastkogelbahn
+L|hintertux|gondola||8er Sommerberg
+L|mayrhofen|gondola||Finkenberger Almbahn I
+L|mayrhofen|gondola||Finkenberger Almbahn II
+L|arena|chair_lift||Kreuzwiesen-X-Press
+L|mayrhofen|gondola||Möslbahn II
+L|arena|chair_lift||Duxer-X-Press
+L|hochzillertal|t-bar||Hirschbichllift
+L|hochzillertal|magic_carpet||Lamark IIIa
+L|mayrhofen|magic_carpet||Lopende band
+L|hintertux|chair_lift||Gefrorene Wand 3b
+L|arena|chair_lift||Duxer 6er Bubble
+L|mayrhofen|chair_lift||Eggalm Nord
+L|mayrhofen|magic_carpet||Lopende band
+L|hochzillertal|t-bar||Zirbenlift II
+L|hochzillertal|rope_tow||Telecorde I
+L|spieljoch|magic_carpet||Skischullift
+L|mayrhofen|platter||Hinterangerlift
+L|hochzillertal|t-bar||Panoramalift
+L|arena|gondola||Falschbach
+L|mayrhofen|rope_tow||Übungsland Horberg
+L|mayrhofen|magic_carpet||Lopende band
+L|hochzillertal|rope_tow||Telecorde II
+L|hintertux|chair_lift||Lärmstange 2
+L|arena|magic_carpet||Lopende band
+L|mayrhofen|platter||Penkenkuli (Gschlössalm)
+L|hochzillertal|chair_lift||Waidoffen
+L|hintertux|t-bar||Kaserer 2
+L|hochzillertal|rope_tow||Telecorde III
+L|hintertux|magic_carpet||Babylift Gletscherboden
+L|arena|rope_tow||Kinderland Mühlachalm
+L|mayrhofen|rope_tow||Touwlift
+L|mayrhofen|chair_lift||Penken-Express
+L|arena|magic_carpet||Lopende band
+L|arena|chair_lift||Karspitz X-Press
+L|mayrhofen|chair_lift||4er Sunjet
+L|arena|gondola||Dorfbahn Königsleiten I
+L|hintertux|gondola||Gletscherbus 3
+L|mayrhofen|chair_lift||4er Lärchwald-Express
+L|arena|gondola||Dorfbahn Gerlos I
+L|hochzillertal|chair_lift||4er Wedelexpress
+L|mayrhofen|chair_lift||4er Nordhang
+L|hochzillertal|rope_tow||Parklift
+L|arena|chair_lift||Larmachbahn
+L|spieljoch|magic_carpet||Lopende band
+L|mayrhofen|chair_lift||6er Unterbergalm
+L|hintertux|drag_lift||Sleeplift
+L|mayrhofen|gondola||Eggalmbahn
+L|arena|magic_carpet||Lopende band
+L|spieljoch|gondola||Spieljochbahn I
+L|arena|gondola||Isskogelbahn
+L|mayrhofen|rope_tow||Minilift
+L|mayrhofen|platter||Hasenmuldenlift I
+L|arena|chair_lift||Moseltret X-Press
+L|hochzillertal|gondola||Hochzillertal III
+L|mayrhofen|t-bar||Filzenlift
+L|mayrhofen|magic_carpet||Übungsland Penken
+L|mayrhofen|t-bar||Hasenmuldenlift II
+L|arena|chair_lift||Arbiskogel
+L|spieljoch|platter||Mösllift
+L|arena|chair_lift||Kreuzjoch X-Press
+L|hintertux|gondola||Gletscherbus 2
+L|arena|platter||Filzstein I
+L|arena|magic_carpet||Lopende band
+L|arena|chair_lift||Hanser X-Press
+L|hintertux|gondola||Gletscherbus 1
+L|hintertux|t-bar||Gefrorene Wand 1
+L|arena|rope_tow||Mühlachalm
+L|mayrhofen|j-bar||Babylift Penkenjoch
+L|arena|gondola||Rosenalmbahn 2
+L|mayrhofen|gondola||Horbergbahn
+L|hochzillertal|gondola||Zillertal Shuttle
+L|mayrhofen|chair_lift||6er Ebenwald
+L|hochzillertal|chair_lift||Holzalm
+L|mayrhofen|magic_carpet||Lopende band
+L|arena|chair_lift||Kapauns
+L|spieljoch|rope_tow||Skischullift
+L|arena|t-bar||Plattenanger I
+L|hintertux|chair_lift||Tuxerjoch
+L|arena|t-bar||Plattenkogellift
+L|mayrhofen|platter||Übungsland Penken
+L|mayrhofen|magic_carpet||Lopende band
+L|arena|magic_carpet||Lopende band
+L|spieljoch|gondola||Spieljochbahn II
+L|hintertux|chair_lift||Schlegeis
+L|arena|chair_lift||Sonnalm
+L|arena|magic_carpet||Lopende band
+L|hochzillertal|chair_lift||Topjet
+L|hintertux|gondola||4er Fernerhaus
+L|arena|magic_carpet||Lopende band
+L|hochzillertal|platter||Marendalmlift II
+L|arena|gondola||Karspitzbahn II
+L|hintertux|t-bar||Kaserer 1
+L|mayrhofen|t-bar||Babylift Penken
+L|arena|t-bar||Vorkogel
+L|hintertux|t-bar||Ramsmoos
+L|hochzillertal|magic_carpet||Lamark III
+L|mayrhofen|chair_lift||Lattenalm
+L|arena|gondola||Stuanmandlbahn
+L|hochzillertal|platter||Lamark IV
+L|hintertux|chair_lift||Lärmstange 1
+L|arena|platter||Duxerlift
+L|arena|chair_lift||Krummbach X-Press
+L|mayrhofen|chair_lift||6er Knorren
+L|hochzillertal|chair_lift||Neuhüttenbahn
+L|hintertux|t-bar||Gefrorene Wand 2
+L|hintertux|platter||Babylift Hintertux
+L|arena|t-bar||Märchenwald
+L|mayrhofen|magic_carpet||Lopende band
+L|spieljoch|gondola||Panoramabahn Geols
+L|hochzillertal|chair_lift||8er Kristall-Express
+L|mayrhofen|chair_lift||6er Schneekar
+L|mayrhofen|t-bar||Beilspitzlift
+L|arena|gondola||Wilde Krimml
+L|hochzillertal|platter||Achteralm
+L|mayrhofen|platter||Übungslift Ahorn
+L|mayrhofen|t-bar||Mittertrettlift
+L|arena|chair_lift||Fussalm X-Press
+R|hochzillertal|blauw|7|Piste 7
+R|arena|rood|54|Piste 54
+R|arena|rood||Rode piste
+R|arena|rood|52|Piste 52
+R|hochzillertal|blauw||Blauwe piste
+R|arena|rood||Rode piste
+R|hochzillertal|zwart|7|Krössbichl zur Talstation Schnee Express
+R|mayrhofen|blauw|1|Ahorn Süd
+R|mayrhofen|rood|4|Ahorn Ebenwald
+R|arena|blauw|52|Piste 52
+R|mayrhofen|rood||Rode piste
+R|mayrhofen|rood|66|Rastkogel Panoramaabfahrt
+R|hintertux|blauw||Blauwe piste
+R|mayrhofen|rood|77|Eggalm Nordabfahrt
+R|mayrhofen|blauw|77|Talabfahr
+R|hintertux|blauw|9|Olperer 1
+R|hintertux|rood|4|Gefrorene Wand
+R|arena|rood|1|Piste 1
+R|hochzillertal|blauw|5|Piste 5
+R|hintertux|rood|11a|Kaserereck
+R|arena|zwart|31|Piste 31
+R|arena|zwart|36|Piste 36
+R|arena|rood|21|Piste 21
+R|arena|rood|85|Piste 85
+R|arena|rood|52a|Piste 52a
+R|hintertux|zwart|6|Schlegeis
+R|mayrhofen|zwart|45|Neurautabfahrt
+R|mayrhofen|rood|47|Piste 47
+R|arena|blauw||Blauwe piste
+R|hochzillertal|blauw|14|Piste 14
+R|arena|rood|52b|Piste 52b
+R|arena|rood|55|Piste 55
+R|arena|blauw||Blauwe piste
+R|arena|blauw|55|Piste 55
+R|hochzillertal|zwart||Zwarte piste
+R|hochzillertal|blauw|15|Piste 15
+R|hintertux|blauw|10|Eissattel
+R|arena|blauw||Kinderland Isskogelbahn
+R|hintertux|route||Funslope Hintertux
+R|hintertux|rood|6|Schlegeis
+R|mayrhofen|blauw|78|Eggalm Bärenroute
+R|arena|blauw||Blauwe piste
+R|arena|blauw||Blauwe piste
+R|arena|blauw|14|Piste 14
+R|hintertux|blauw||Blauwe piste
+R|mayrhofen|blauw|53|Piste 53
+R|hochzillertal|blauw|6|Mizunbahn leicht
+R|arena|rood|1|Piste 1
+R|hochzillertal|blauw||Blauwe piste
+R|arena|blauw||Blauwe piste
+R|arena|blauw|55|Piste 55
+R|hintertux|blauw||Blauwe piste
+R|mayrhofen|blauw|28|Penken Familienabfahrt
+R|mayrhofen|rood|49|Lanersteinabfahrt
+R|hintertux|blauw||Blauwe piste
+R|hintertux|blauw|11a|Kaserereck
+R|hintertux|rood|2|Spannagelabfahrt
+R|arena|blauw||Skiweg Duxer 6er
+R|hochzillertal|zwart||Pfaffenbichl, Fun Line Hochfügen
+R|hochzillertal|blauw|12|Topjet - Normal
+R|arena|blauw||Blauwe piste
+R|arena|rood|85|Piste 85
+R|arena|rood|14|Piste 14
+R|arena|blauw|32|Piste 32
+R|arena|rood|52c|Piste 52c
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|rood|1, 2|Zillertal Shuttle Berg zu Tal
+R|mayrhofen|rood|32|Knorren
+R|arena|rood|13|Piste 13
+R|hochzillertal|zwart||Zwarte piste
+R|arena|blauw|73|Piste 73
+R|hintertux|blauw|15|Ramsmoos
+R|arena|blauw|60|Piste 60
+R|arena|rood||Rode piste
+R|arena|rood|52b|Piste 52b
+R|mayrhofen|blauw||Blauwe piste
+R|hochzillertal|blauw||Blauwe piste
+R|arena|rood|14|Piste 14
+R|arena|blauw|55|Piste 55
+R|hintertux|blauw|12|Höllscharte
+R|arena|route||Skiroute
+R|hintertux|rood|4|Gefrorene Wand
+R|mayrhofen|blauw||Zauberwald
+R|hochzillertal|zwart|2|Neuhütte
+R|spieljoch|rood||Rode piste
+R|mayrhofen|blauw|53|Piste 53
+R|hochzillertal|blauw|12|Piste 12
+R|mayrhofen|blauw|4a|Piste 4a
+R|mayrhofen|blauw|15|Piste 15
+R|arena|blauw|18|Sportabfahrt
+R|hochzillertal|rood||Rode piste
+R|hintertux|zwart|17b|Tuxerjoch
+R|hochzillertal|blauw|13|Piste 13
+R|arena|blauw||Blauwe piste
+R|hochzillertal|blauw||Blauwe piste
+R|arena|rood|53|Piste 53
+R|arena|rood||Rode piste
+R|arena|rood|10|Piste 10
+R|arena|rood||Rode piste
+R|arena|blauw||Blauwe piste
+R|arena|rood|19c|Piste 19c
+R|arena|blauw||Blauwe piste
+R|hintertux|blauw|3a|Tuxer Fernerhaus
+R|mayrhofen|zwart|45|Piste 45
+R|mayrhofen|blauw|78|Eggalm
+R|mayrhofen|blauw|53|Piste 53
+R|mayrhofen|blauw|52|Hasenmuldenabfahrt
+R|arena|blauw|16|Piste 16
+R|arena|blauw||Blauwe piste
+R|arena|blauw||Blauwe piste
+R|hochzillertal|rood||Rode piste
+R|arena|blauw|76|Piste 76
+R|arena|rood|2|Piste 2
+R|hochzillertal|zwart|13|Wedelexpress - Schwarz
+R|hintertux|route||Funslope Hintertux
+R|arena|blauw|53a|Piste 53a
+R|hintertux|blauw|12|Höllscharte
+R|hintertux|blauw|15|Ramsmoos
+R|arena|rood||Rode piste
+R|arena|rood|52c|Piste 52c
+R|mayrhofen|blauw|78|Lattenalmabfahrt
+R|arena|rood|39|Piste 39
+R|hochzillertal|zwart|6|Mizunbahn schwer
+R|arena|blauw||Blauwe piste
+R|hochzillertal|blauw||Blauwe piste
+R|arena|blauw|55b|Piste 55b
+R|hintertux|rood|2|Unterm Eisbruch
+R|arena|blauw|32|Piste 32
+R|mayrhofen|rood|49|Lanersteinabfahrt
+R|hintertux|rood||Rode piste
+R|arena|rood|33|Piste 33
+R|hochzillertal|zwart||Fun Line Hochfügen
+R|hintertux|blauw||Blauwe piste
+R|hintertux|rood|4|Gefrorene Wand
+R|hochzillertal|blauw|9|Piste 9
+R|arena|rood|52|Hochalmkar
+R|mayrhofen|blauw||Blauwe piste
+R|hochzillertal|rood||Rode piste
+R|arena|zwart|10|Piste 10
+R|arena|rood||Rode piste
+R|arena|rood|74|Piste 74
+R|mayrhofen|blauw|2|Ahorn Nord
+R|arena|rood||Rode piste
+R|hochzillertal|blauw||Blauwe piste
+R|hintertux|rood||Rode piste
+R|mayrhofen|rood|10|Gerent
+R|arena|rood|53|Hochalmkar
+R|hochzillertal|rood||Rode piste
+R|hochzillertal|zwart|4|Obitraudi - Zillertal Shuttle Berg zu Tal
+R|hintertux|rood|11|Kaserer
+R|arena|zwart|86|Piste 86
+R|arena|rood|13|Piste 13
+R|arena|zwart|31b|Piste 31b
+R|hochzillertal|rood||Rode piste
+R|mayrhofen|zwart|45|Neurautabfahrt
+R|hochzillertal|rood|10|Piste 10
+R|arena|rood|52c|Piste 52c
+R|arena|blauw||Blauwe piste
+R|mayrhofen|blauw||Blauwe piste
+R|arena|blauw|53a|Piste 53a
+R|arena|rood|55|Piste 55
+R|mayrhofen|rood||Rode piste
+R|hintertux|rood|5|Riepensattel
+R|mayrhofen|blauw|62|Rastkogel Niederleger
+R|arena|blauw|72|Piste 72
+R|hintertux|blauw||Höllscharte
+R|hintertux|rood|8|Slalomhang
+R|arena|blauw|12|Piste 12
+R|hochzillertal|rood|5|Sonnenjet zur Marendalm
+R|arena|blauw||Blauwe piste
+R|arena|rood||Rode piste
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|blauw||Blauwe piste
+R|hintertux|rood|5|Riepensattel
+R|arena|rood|70|Piste 70
+R|arena|rood|14|Piste 14
+R|hochzillertal|zwart|1|Stephan Eberharter Goldpiste
+R|hochzillertal|rood|14|Piste 14
+R|mayrhofen|blauw|53|Piste 53
+R|hintertux|rood|11|Kaserer
+R|arena|blauw||Blauwe piste
+R|arena|rood|33|Piste 33
+R|arena|blauw||Blauwe piste
+R|hochzillertal|blauw||Blauwe piste
+R|hintertux|rood|13a|Gletscherzunge
+R|mayrhofen|rood|33|Knorren
+R|mayrhofen|blauw|14|Penken Tappenalm
+R|arena|rood|39|Piste 39
+R|mayrhofen|blauw||Blauwe piste
+R|arena|rood|55|Piste 55
+R|arena|rood|31|Piste 31
+R|hochzillertal|blauw|14|Piste 14
+R|mayrhofen|zwart||Zwarte piste
+R|hintertux|rood|11|Kaserer
+R|arena|blauw||Blauwe piste
+R|hochzillertal|blauw|6|Mizunbahn leicht
+R|hintertux|rood|2|Spannagelabfahrt
+R|arena|rood|51|Piste 51
+R|hintertux|rood|2|Spannagelabfahrt
+R|hochzillertal|blauw|5|Piste 5
+R|arena|blauw||Skiweg Zell am Ziller
+R|hochzillertal|rood|8|Piste 8
+R|mayrhofen|rood|77|Piste 77
+R|arena|rood|31|Piste 31
+R|hochzillertal|zwart|16|Funpark
+R|arena|zwart|51|Piste 51
+R|mayrhofen|rood|60|Piste 60
+R|mayrhofen|rood|55|Penken Nordhangabfahrt
+R|arena|rood|40b|Piste 40b
+R|arena|rood|70|Piste 70
+R|hochzillertal|zwart||Zwarte piste
+R|arena|blauw|32|Piste 32
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|blauw||Blauwe piste
+R|arena|blauw|32|Piste 32
+R|spieljoch|rood|1|Piste 1
+R|hochzillertal|blauw||Blauwe piste
+R|mayrhofen|blauw|4a|AlbertAdler Tour
+R|arena|rood|51|Piste 51
+R|mayrhofen|blauw|11|Gerent
+R|mayrhofen|blauw|1|Ahorn Süd
+R|hochzillertal|rood||Rode piste
+R|mayrhofen|blauw|1a|Ahorn Übungsgelände
+R|hintertux|blauw||Blauwe piste
+R|hochzillertal|blauw|5|Piste 5
+R|arena|zwart||Zwarte piste
+R|spieljoch|zwart|3|Piste 3
+R|arena|rood|14a|Piste 14a
+R|arena|rood||Rode piste
+R|hintertux|zwart|13a|Haxenbrecher
+R|mayrhofen|rood|66|Rastkogel Panoramaabfahrt
+R|hochzillertal|rood|14|Gilfert, Pfaffenbichl
+R|hintertux|blauw|15|Ramsmoos
+R|arena|rood|14|Piste 14
+R|hintertux|rood|3|Tuxer Fernerhaus
+R|hintertux|rood|11|Kaserer
+R|hochzillertal|rood|1|Piste 1
+R|hintertux|blauw|13|Gletscherzunge
+R|mayrhofen|blauw||Blauwe piste
+R|arena|blauw|73|Piste 73
+R|hintertux|rood|4|Gefrorene Wand
+R|hintertux|rood|11|Kaserer
+R|mayrhofen|rood|77|Piste 77
+R|arena|blauw|16|Piste 16
+R|mayrhofen|blauw|78|Piste 78
+R|arena|zwart|41|Piste 41
+R|mayrhofen|blauw|53|Piste 53
+R|hochzillertal|rood|3|6er Neuhütten
+R|mayrhofen|rood|26|Penken Standard
+R|hochzillertal|blauw|15|Piste 15
+R|mayrhofen|rood||Rode piste
+R|hochzillertal|rood|1|Zillertal Shuttle Berg zu Tal
+R|hintertux|rood|2|Spannagelabfahrt
+R|mayrhofen|blauw|25|Penken Gschößalm
+R|arena|rood|31a|Piste 31a
+R|mayrhofen|rood|75|Verbindungspiste Lämmerbichl-Eggalm
+R|arena|rood|37|Piste 37
+R|mayrhofen|blauw|14|Penken Tappenalm
+R|mayrhofen|rood||Rode piste
+R|arena|rood|18|Sportabfahrt
+R|hochzillertal|rood||Rode piste
+R|arena|blauw||Blauwe piste
+R|mayrhofen|blauw||Hinteranger
+R|hintertux|blauw|3|Tuxer Fernerhaus
+R|arena|blauw|84|Piste 84
+R|arena|blauw|73|Piste 73
+R|hochzillertal|blauw||Blauwe piste
+R|hintertux|blauw|3|Tuxer Fernerhaus
+R|hintertux|rood|4|Gefrorene Wand
+R|mayrhofen|blauw||Blauwe piste
+R|hochzillertal|blauw|9a|Piste 9a
+R|hintertux|route||Betterpark Hintertux
+R|arena|rood|19|Piste 19
+R|mayrhofen|rood|47|Katzenmoosabfahrt
+R|hochzillertal|rood|1, 2, 1+2|Zillertal Shuttle Berg zu Tal
+R|hochzillertal|rood||Rode piste
+R|arena|zwart|19d|Piste 19d
+R|arena|rood|19|Piste 19
+R|mayrhofen|rood|67|Piste 67
+R|mayrhofen|blauw|50|Piste 50
+R|arena|blauw||Blauwe piste
+R|arena|rood||Rode piste
+R|hintertux|rood|5|Riepensattel
+R|hochzillertal|rood||Rode piste
+R|hochzillertal|zwart||Zwarte piste
+R|arena|rood|31|Piste 31
+R|mayrhofen|blauw||Blauwe piste
+R|hochzillertal|blauw|Z|Piste Z
+R|mayrhofen|rood|32|Knorren
+R|mayrhofen|zwart|16|Black Attack
+R|arena|rood||Red 20
+R|hintertux|rood|4|Gefrorene Wand
+R|mayrhofen|rood|77|Eggalm Waldabfahrt
+R|arena|rood|51a|Piste 51a
+R|hintertux|rood|2|Spannagelabfahrt
+R|arena|blauw|52|Hochalmkar
+R|hochzillertal|rood|4|Sonnenjet über Neuhütten zur Zentralstation
+R|mayrhofen|rood|33|Knorren
+R|hochzillertal|zwart||Zwarte piste
+R|hochzillertal|blauw|5|Zirbenlift - leicht
+R|hochzillertal|blauw||Blauwe piste
+R|arena|rood|21|Wilde Krimml
+R|hochzillertal|rood||Rode piste
+R|arena|rood||Rode piste
+R|hochzillertal|rood||Rode piste
+R|arena|blauw|11|Piste 11
+R|arena|blauw|51|Piste 51
+R|mayrhofen|rood|15|Riesenslalom-Messstrecke
+R|arena|zwart|36a|Piste 36a
+R|hochzillertal|blauw|5|Zirbenlift - leicht
+R|arena|blauw||Blauwe piste
+R|arena|rood||Rode piste
+R|mayrhofen|rood|68|Piste 68
+R|arena|blauw||Blauwe piste
+R|mayrhofen|blauw|62|Rastkogel Niederleger
+R|arena|blauw|32|Piste 32
+R|mayrhofen|blauw|77|Eggalm, Lattenalm, Gemais, Talabfahrt
+R|mayrhofen|blauw||Blauwe piste
+R|arena|blauw||Blauwe piste
+R|hochzillertal|zwart||Zwarte piste
+R|arena|rood||Rode piste
+R|hintertux|rood|2|Spannagelabfahrt
+R|hochzillertal|rood||Rode piste
+R|hochzillertal|rood||Rode piste
+R|hochzillertal|zwart|7|Piste 7
+R|arena|rood||Rode piste
+R|hochzillertal|zwart||Zwarte piste
+R|hochzillertal|rood|5|Piste 5
+R|hintertux|rood|17a|Tuxerjoch
+R|arena|rood|14|Piste 14
+R|mayrhofen|blauw|28|Penken Familienabfahrt
+R|spieljoch|rood|1b|Piste 1b
+R|mayrhofen|rood||Rode piste
+R|mayrhofen|blauw||Blauwe piste
+R|arena|zwart|51|Piste 51
+R|hintertux|rood||Rode piste
+R|arena|rood|78|Piste 78
+R|arena|blauw||Blauwe piste
+R|arena|zwart|31|Piste 31
+R|arena|rood||Rode piste
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|rood||Rode piste
+R|hochzillertal|rood||Rode piste
+R|hochzillertal|rood|12|Piste 12
+R|hintertux|rood|9|Olperer 1
+R|hochzillertal|blauw|14|Piste 14
+R|mayrhofen|blauw|52|Hasenmuldenabfahrt
+R|arena|rood|51|Piste 51
+R|hintertux|blauw|3|Tuxer Fernerhaus
+R|hochzillertal|rood|6|Krössbichl
+R|mayrhofen|rood||Rode piste
+R|hintertux|blauw|11a|Kaserereck
+R|hintertux|blauw|3a|Tuxer Fernerhaus
+R|hintertux|rood|6|Schlegeis
+R|arena|blauw||Blauwe piste
+R|hochzillertal|rood|1|Zillertal Shuttle Berg zu Tal
+R|arena|zwart|42|Piste 42
+R|hochzillertal|blauw|6|Mizunbahn leicht
+R|arena|blauw||Blauwe piste
+R|mayrhofen|blauw|25|Penken Gschößalm
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|zwart|16|Funpark
+R|mayrhofen|blauw||Blauwe piste
+R|arena|rood|22|Piste 22
+R|hintertux|rood|3|Tuxer Fernerhaus
+R|hintertux|blauw|3|Tuxer Fernerhaus
+R|hochzillertal|rood||Rode piste
+R|arena|rood|11|Piste 11
+R|arena|rood|53|Piste 53
+R|hochzillertal|rood||Rode piste
+R|mayrhofen|blauw||Blauwe piste
+R|hochzillertal|rood||Rode piste
+R|mayrhofen|rood|77|Eggalm Waldabfahrt
+R|hintertux|blauw|3|Piste 3
+R|hochzillertal|blauw|11, 12|Piste 11, 12
+R|mayrhofen|rood|48|Penkenabfahrt
+R|hintertux|rood|13a|Gletscherzunge
+R|mayrhofen|zwart|33|Knorren
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|blauw|11|Pfaffenbichl
+R|mayrhofen|rood|48|Piste 48
+R|hochzillertal|blauw||Skiroute 17 blau
+R|hintertux|blauw||Blauwe piste
+R|arena|rood||Rode piste
+R|hintertux|zwart|8a|Piste 8a
+R|hintertux|blauw|3|Piste 3
+R|hochzillertal|blauw|11a|Pfaffenbichl, 6er Waidoffen Berg zu Tal
+R|hochzillertal|blauw|11a|6er Waidoffen Berg zu Tal
+R|hintertux|blauw|9a|Olperer 2
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|blauw|11|Piste 11
+R|arena|rood|54|Piste 54
+R|arena|rood|55|Piste 55
+R|arena|blauw|55a|Piste 55a
+R|hintertux|blauw|11a|Kaserereck
+R|hochzillertal|zwart|6|DSL Pfaffenbühel Berg zu Tal
+R|arena|rood|19a|Piste 19a
+R|arena|rood|38a|Piste 38a
+R|arena|rood|14|Piste 14
+R|hochzillertal|rood||Rode piste
+R|arena|blauw||Blauwe piste
+R|arena|blauw||Blauwe piste
+R|mayrhofen|blauw|78|Eggalm Bärenroute
+R|hochzillertal|rood|5|Piste 5
+R|arena|rood|40|Piste 40
+R|hochzillertal|rood||Rode piste
+R|mayrhofen|blauw||Blauwe piste
+R|mayrhofen|blauw||Blauwe piste
+R|arena|blauw|32|Piste 32
+R|mayrhofen|blauw|67;66|Piste 67;66
+R|hochzillertal|rood||Rode piste
+R|hintertux|blauw|12|Höllscharte
+R|hintertux|blauw|9a|Olperer
+R|mayrhofen|blauw||Blauwe piste
+R|arena|rood|51|Piste 51
+R|arena|rood|22|Piste 22
+R|arena|rood|31a|Piste 31a
+R|mayrhofen|rood|32|Knorren
+R|hintertux|rood|2a|Keesboden
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|rood|7|Piste 7
+R|arena|rood|75|Piste 75
+R|hintertux|blauw|10|Eissattel
+R|mayrhofen|rood|60|Rastkogel Horberggrube
+R|hintertux|rood||Rode piste
+R|arena|blauw|53|Hochalmkar
+R|mayrhofen|rood|77a|Eggalm Nordabfahrt-Pfanne
+R|arena|rood|19a|Piste 19a
+R|hochzillertal|zwart|6|Piste 6
+R|mayrhofen|blauw||Blauwe piste
+R|hochzillertal|rood|10|DSL Pfaffenbühel Berg zu Tal
+R|hochzillertal|blauw||Blauwe piste
+R|arena|rood|54|Piste 54
+R|arena|blauw||Blauwe piste
+R|mayrhofen|blauw||Blauwe piste
+R|hochzillertal|rood|5|Sonnenjet zur Marendalm
+R|mayrhofen|blauw||Blauwe piste
+R|mayrhofen|rood|60|Piste 60
+R|arena|blauw||Blauwe piste
+R|hintertux|zwart|13a|Haxenbrecher
+R|hintertux|rood|2|Spannagelabfahrt
+R|mayrhofen|rood|31|Penken Lärchwald
+R|spieljoch|blauw|1a|Piste 1a
+R|mayrhofen|rood|66|Rastkogel Panoramaabfahrt
+R|arena|rood|13|Piste 13
+R|hintertux|blauw||Blauwe piste
+R|arena|rood|11|Piste 11
+R|hochzillertal|zwart||Zwarte piste
+R|hochzillertal|zwart||Zwarte piste
+R|mayrhofen|rood|25|Penken KarlKraxler Tour
+R|arena|blauw||Skiroute Isskogel Talstation
+R|hochzillertal|blauw|9a|Piste 9a
+R|hintertux|route||Funslope Hintertux
+R|mayrhofen|rood|25|Penken KarlKraxler Tour
+R|hintertux|blauw|11a|Kaserereck
+R|mayrhofen|rood|32|Knorren
+R|mayrhofen|blauw||Blauwe piste
+R|arena|blauw||Blauwe piste
+R|arena|route||Wintersportschule Krimml
+R|mayrhofen|blauw|77|Talabfahrt
+R|hintertux|route||Funslope Hintertux
+R|arena|zwart|20a|Piste 20a
+R|arena|zwart|10|Talabfahrt Zell am Ziller
+R|arena|blauw||Blauwe piste
+R|arena|rood|53a|Piste 53a
+R|arena|rood|52a|Piste 52a
+R|hintertux|blauw|17|Tuxerjoch
+R|mayrhofen|blauw|1|Eggalm Bärenroute
+R|mayrhofen|zwart|65|Piste 65
+R|hintertux|blauw|12|Höllscharte
+R|mayrhofen|rood|68|Wanglseite
+R|mayrhofen|blauw|78|Lattenalmabfahrt
+R|hochzillertal|blauw|3|Neuhüttenbahn - leicht
+R|hochzillertal|rood||Rode piste
+R|arena|rood|17|Piste 17
+R|mayrhofen|rood|66|Rastkogel Panoramaabfahrt
+R|hintertux|rood|11|Kaserer
+R|mayrhofen|blauw|77|Talabfahrt
+R|arena|rood|22|Piste 22
+R|arena|blauw|83|Piste 83
+R|hochzillertal|blauw||Blauwe piste
+R|mayrhofen|rood|15|Penken Unterbergalm
+R|hochzillertal|rood|8|Piste 8
+R|hintertux|blauw|9|Olperer 1
+R|arena|rood|37|Piste 37
+R|hintertux|route||Funslope Hintertux
+R|hintertux|zwart|2b|Piste 2b
+R|arena|blauw|54|Piste 54
+R|hochzillertal|zwart|1|Stephan Eberharter Goldpiste
+R|mayrhofen|blauw|28|Penken Familienabfahrt
+R|hochzillertal|zwart||Zwarte piste
+R|hintertux|rood|1|Schwarze Pfanne
+R|hochzillertal|rood|2|KSB Holzalm Berg zu Tal
+R|arena|blauw||Blauwe piste
+R|hochzillertal|blauw||Blauwe piste
+R|hintertux|rood|11|Kaserer
+R|hochzillertal|blauw|14|Piste 14
+R|hochzillertal|rood|10|Piste 10
+R|arena|rood|51|Piste 51
+R|mayrhofen|blauw|4a|Ahorn AlbertAdler Tour
+R|hintertux|blauw|12|Höllscharte
+R|arena|blauw|11|Piste 11
+R|arena|rood||Rode piste
+R|hochzillertal|rood||Rode piste
+R|arena|zwart|86|Piste 86
+R|mayrhofen|blauw|11|Gerent
+R|hochzillertal|blauw||Blauwe piste
+R|arena|zwart|33a|Piste 33a
+R|arena|rood|79|Piste 79
+R|mayrhofen|blauw|63|Rastkogel Zeigerspitze
+R|arena|rood|40|Piste 40
+R|mayrhofen|rood|13|Tappental
+R|spieljoch|rood|2|Piste 2
+R|mayrhofen|blauw|1a|Ahorn Übungsgelände
+R|hochzillertal|zwart||Zwarte piste
+R|mayrhofen|rood|48|Penkenabfahrt
+R|arena|rood|19|Piste 19
+R|arena|blauw|81|Piste 81
+R|arena|rood|51|Piste 51
+R|hintertux|blauw||Blauwe piste
+R|arena|rood||Funpark
+R|hintertux|rood|3|Tuxer Fernerhaus
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|blauw||Blauwe piste
+R|arena|rood|31a|Piste 31a
+R|hintertux|blauw|3|Tuxer Fernerhaus
+R|hochzillertal|rood||Rode piste
+R|arena|rood|38|Piste 38
+R|hintertux|rood|11|Kaserer
+R|mayrhofen|rood||Rode piste
+R|hintertux|zwart|17b|Tuxerjoch
+R|hochzillertal|blauw|13|Gilfert
+R|arena|zwart|3|Piste 3
+R|hochzillertal|rood|10|Skiroute Schneeexpress
+R|mayrhofen|rood|76|Eggalm Beilabfahrt
+R|arena|rood||Rode piste
+R|mayrhofen|rood||Rode piste
+R|hochzillertal|blauw||Blauwe piste
+R|hintertux|blauw|10|Eissattel
+R|mayrhofen|rood|76|Eggalm Beilabfahrt
+R|arena|rood||Rode piste
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|blauw|5|Umfahrung Steilhang
+R|arena|rood||Rode piste
+R|hintertux|rood|6|Schlegeis
+R|arena|route||Skiroute
+R|hintertux|rood|11|Kaserer
+R|arena|blauw|16|Piste 16
+R|hochzillertal|rood||Rode piste
+R|hochzillertal|zwart|7|Krössbichl zur Talstation Schnee Express
+R|arena|rood|77|Piste 77
+R|hochzillertal|rood|5|Sonnenjet zur Marendalm
+R|hintertux|rood|13|Gletscherzunge
+R|hochzillertal|rood||Rode piste
+R|arena|rood||Rode piste
+R|hintertux|zwart|13|Haxenbrecher
+R|mayrhofen|blauw|29|Horberg Baby Tour Penken
+R|mayrhofen|rood|64|Rastkogel Alter Hochleger
+R|hintertux|rood|3|Tuxer Fernerhaus
+R|mayrhofen|blauw||Blauwe piste
+R|mayrhofen|rood|61|Rastkogel Grauer Spitz
+R|hintertux|blauw|9a|Olperer 2
+R|mayrhofen|blauw||Blauwe piste
+R|hochzillertal|blauw||Blauwe piste
+R|arena|rood|54|Piste 54
+R|mayrhofen|zwart|56|Rastkogel Gspielkopfabfahrt
+R|hintertux|blauw|3|Tuxer Fernerhaus
+R|hintertux|blauw||Blauwe piste
+R|hochzillertal|blauw||Blauwe piste
+R|arena|rood||Rode piste
+R|mayrhofen|blauw|52|Hasenmuldenabfahrt
+R|hochzillertal|blauw|8|Piste 8
+R|arena|rood|31|Gerloser Wiesenweg
+R|arena|rood|1|Gerlosstein
+R|arena|rood|74|Piste 74
+R|arena|rood|18|Sportabfahrt
+R|hintertux|rood|1|Schwarze Pfanne
+R|spieljoch|rood||Rode piste
+R|hochzillertal|zwart|3|Stephan Eberharter Olympiaabfahrt - 6er Neuhütten
+R|mayrhofen|rood|26|Penken Standard
+R|mayrhofen|rood|25|Penken KarlKraxler Tour
+R|arena|zwart|86|Piste 86
+R|hochzillertal|rood||Rode piste
+R|hochzillertal|blauw||Blauwe piste
+R|mayrhofen|blauw||Blauwe piste
+R|mayrhofen|blauw||Blauwe piste
+R|arena|rood|21|Piste 21
+R|arena|rood|31|Piste 31
+R|arena|rood|53|Piste 53
+R|arena|rood|16|Piste 16
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|blauw|9a|Piste 9a
+R|hochzillertal|blauw|11|Piste 11
+R|mayrhofen|blauw|1|Ahorn Süd
+R|mayrhofen|rood||Rode piste
+R|arena|rood|31|Piste 31
+R|arena|blauw||Blauwe piste
+R|hintertux|blauw||Blauwe piste
+R|mayrhofen|blauw|1a|Ahorn Übungsgelände
+R|hochzillertal|blauw|13|Piste 13
+R|arena|route||Skiroute
+R|arena|blauw|72|Piste 72
+R|arena|zwart|33a|Piste 33a
+R|hochzillertal|blauw||Blauwe piste
+R|mayrhofen|blauw|3a|Skiweg Filzen
+R|mayrhofen|blauw|78|Eggalm
+R|mayrhofen|blauw|78|Eggalm
+R|mayrhofen|blauw|78|Eggalm Bärenroute
+R|arena|rood|14|Piste 14
+R|arena|rood|19b|Piste 19b
+R|arena|blauw|84|Piste 84
+R|hochzillertal|rood|11|Fun Line Hochfügen
+R|spieljoch|rood||Weg von Skipiste zu Talstation
+R|hintertux|blauw||Blauwe piste
+R|arena|rood|52|Piste 52
+R|hochzillertal|zwart|6|Piste 6
+R|mayrhofen|rood|25|Penken KarlKraxler Tour
+R|arena|rood|35|Piste 35
+R|arena|rood|52|Piste 52
+R|hintertux|blauw|3|Tuxer Fernerhaus
+R|mayrhofen|blauw||Blauwe piste
+R|arena|blauw|52|Piste 52
+R|hintertux|rood|1|Schwarze Pfanne
+R|arena|blauw||Blauwe piste
+R|mayrhofen|blauw||Blauwe piste
+R|arena|rood||Rode piste
+R|hochzillertal|rood|10|DSL Pfaffenbühel Berg zu Tal
+R|hintertux|blauw|17|Tuxerjoch
+R|hochzillertal|zwart|7|Krössbichl zur Talstation Schnee Express
+R|hochzillertal|zwart|8|Schnee Express
+R|hintertux|blauw||Blauwe piste
+R|hintertux|rood||Rode piste
+R|arena|rood|35|Piste 35
+R|mayrhofen|blauw|14|Penken Tappenalm
+R|arena|rood||Rode piste
+R|arena|zwart|36|Piste 36
+R|arena|blauw|34|Piste 34
+R|arena|rood|31|Gerloser Wiesenweg
+R|mayrhofen|rood|77a|Eggalm Nordabfahrt-Pfanne
+R|hochzillertal|blauw||Blauwe piste
+R|hintertux|blauw|3|Tuxer Fernerhaus
+R|hochzillertal|rood|6|Piste 6
+R|mayrhofen|blauw|51|Piste 51
+R|hochzillertal|zwart||Zwarte piste
+R|arena|rood||SkiMovie Slalom
+R|arena|blauw||Blauwe piste
+R|mayrhofen|blauw|62|Rastkogel Niederleger
+R|hintertux|rood|2|Unterm Eisbruch
+R|hintertux|rood|3|Tuxer Fernerhaus
+R|hintertux|rood|4|Gefrorene Wand
+R|mayrhofen|blauw|77b|Talabfahrt Lanersbach
+R|mayrhofen|blauw|78|Lattenalmabfahrt
+R|mayrhofen|blauw|63|Rastkogel Zeigerspitze
+R|spieljoch|blauw||Blauwe piste
+R|hintertux|rood|3|Tuxer Fernerhaus
+R|hochzillertal|zwart||Zwarte piste
+R|arena|blauw|32|Piste 32
+R|mayrhofen|blauw||Eggalm Bärenroute
+R|arena|rood|31|Piste 31
+R|arena|blauw||Blauwe piste
+R|arena|blauw|12|Piste 12
+R|hintertux|blauw|14|Höllscharte
+R|hochzillertal|rood||Rode piste
+R|mayrhofen|blauw||Blauwe piste
+R|mayrhofen|rood|30|Skiroute Talabfahrt Schwendau
+R|mayrhofen|rood|78|Eggalm Talabfahrt
+R|arena|rood|19c|Piste 19c
+R|hintertux|blauw|12|Höllscharte
+R|hochzillertal|blauw|9|Piste 9
+R|hochzillertal|rood||Rode piste
+R|arena|rood|14|Piste 14
+R|mayrhofen|rood|15|Penken Unterbergalm
+R|arena|rood||Rode piste
+R|mayrhofen|blauw|63|Rastkogel Zeigerspitze
+R|arena|zwart||Zwarte piste
+R|hochzillertal|rood|3|6er Neuhütten
+R|arena|blauw|32|Piste 32
+R|mayrhofen|rood|26|Penken Standard
+R|hochzillertal|blauw|Z|Piste Z
+R|spieljoch|blauw||Blauwe piste
+R|arena|blauw|12|Piste 12
+R|hochzillertal|blauw||Blauwe piste
+R|arena|rood|31b|Verbindung Dorfbahn - Haberl
+R|mayrhofen|rood|48|Penkenabfahrt
+R|hochzillertal|zwart||Zwarte piste
+R|arena|blauw|81|Piste 81
+R|hochzillertal|blauw|14|Piste 14
+R|hintertux|blauw|12|Höllscharte
+R|arena|rood|19b|Piste 19b
+R|spieljoch|rood||Rode piste
+R|mayrhofen|rood||Rode piste
+R|arena|blauw||Blauwe piste
+R|mayrhofen|blauw|1|Piste 1
+R|arena|rood|17|Piste 17
+R|hintertux|blauw||Blauwe piste
+R|arena|rood|19c|Piste 19c
+R|arena|zwart|31b|Piste 31b
+R|mayrhofen|blauw|14|Penken Tappenalm
+R|arena|blauw|34|Piste 34
+R|mayrhofen|blauw||Blauwe piste
+R|arena|blauw|71|Piste 71
+R|mayrhofen|blauw|2|Ahorn Nord
+R|hochzillertal|blauw||Blauwe piste
+R|arena|rood|19|Piste 19
+R|arena|blauw|53|Piste 53
+R|arena|blauw|55|Piste 55
+R|arena|blauw||Blauwe piste
+R|hochzillertal|rood|6|Krössbichl
+R|hochzillertal|rood||Rode piste
+R|mayrhofen|rood|10|Penken Gerent
+R|hintertux|blauw||Blauwe piste
+R|arena|blauw||Blauwe piste
+R|mayrhofen|rood|10|Geschwindigkeits-Messstrecke
+R|arena|rood|1|Piste 1
+R|hochzillertal|rood|8|Piste 8
+R|hochzillertal|blauw||Blauwe piste
+R|arena|rood|36|Piste 36
+R|arena|blauw||Winterwanderweg Krummbachtal
+R|hochzillertal|zwart|1|Piste 1
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|rood|6|Piste 6
+R|hintertux|blauw||Blauwe piste
+R|arena|zwart|20a|Piste 20a
+R|mayrhofen|blauw|62|Rastkogel Niederleger
+R|hochzillertal|rood|1|Piste 1
+R|hintertux|rood|4|Gefrorene Wand
+R|arena|rood|78|Piste 78
+R|hintertux|blauw|9|Olperer 1
+R|hochzillertal|rood|6|Piste 6
+R|hintertux|blauw|9|Olperer 1
+R|arena|rood|38a|Piste 38a
+R|hochzillertal|blauw|14|Piste 14
+R|hintertux|rood|11|Kaserer
+R|hochzillertal|blauw|5|Zirbenlift - leicht
+R|hintertux|rood|6|Schlegeis
+R|mayrhofen|blauw|77b|Talabfahrt Lanersbach
+R|arena|rood|35|Piste 35
+R|arena|blauw||Blauwe piste
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|rood||Rode piste
+R|hochzillertal|zwart|8|Schnee Express
+R|arena|blauw|53|Piste 53
+R|mayrhofen|rood|55|Penken Nordhang
+R|arena|blauw|52|Piste 52
+R|arena|rood||Rode piste
+R|arena|rood|11|Piste 11
+R|mayrhofen|blauw||Blauwe piste
+R|hochzillertal|rood|8|Piste 8
+R|hintertux|rood|1a|Waldabfahrt
+R|hintertux|rood|5|Riepensattel
+R|spieljoch|rood||Verbindung
+R|mayrhofen|rood||Rode piste
+R|mayrhofen|rood|75|Verbindung Eggalm
+R|spieljoch|blauw|1a|Piste 1a
+R|mayrhofen|blauw|63|Rastkogel Zeigerspitze
+R|mayrhofen|blauw|28|Penken Familienabfahrt
+R|arena|rood|38|Piste 38
+R|hintertux|rood|9|Olperer 1
+R|hintertux|rood|3|Tuxer Fernerhaus
+R|arena|rood|51|Piste 51
+R|hintertux|rood|1a|Waldabfahrt (manchmal präpariert)
+R|mayrhofen|zwart|34|Harakiri
+R|spieljoch|rood||Rode piste
+R|hochzillertal|blauw|11|Piste 11
+R|arena|blauw|83|Piste 83
+R|spieljoch|rood|4a|Piste 4a
+R|arena|rood|52|Piste 52
+R|arena|blauw|34|Piste 34
+R|mayrhofen|blauw||Blauwe piste
+R|arena|rood|2|Piste 2
+R|mayrhofen|zwart|45|Neurautabfahrt
+R|arena|blauw|60|Piste 60
+R|mayrhofen|blauw||Blauwe piste
+R|mayrhofen|rood||Rode piste
+R|hintertux|rood|8|Slalomhang
+R|hintertux|rood|2a|Keesboden
+R|hochzillertal|rood||Rode piste
+R|hintertux|rood||Rode piste
+R|mayrhofen|rood|78|Piste 78
+R|hintertux|blauw|3|Tuxer Fernerhaus
+R|hintertux|blauw|16|Mahlgrube
+R|hochzillertal|rood||Rode piste
+R|mayrhofen|blauw|67|Rastkogel Weit offen
+R|mayrhofen|blauw|1|Ahorn Süd
+R|arena|rood||Rode piste
+R|arena|rood|85|Piste 85
+R|hintertux|blauw|9|Olperer 1
+R|hochzillertal|rood|1|Piste 1
+R|hintertux|blauw||Blauwe piste
+R|hochzillertal|blauw|14|Piste 14
+R|arena|blauw||Blauwe piste
+R|hintertux|rood|11|Kaserer
+R|mayrhofen|blauw|62|Rastkogel Niederleger
+R|arena|zwart|19d|Piste 19d
+R|mayrhofen|rood|55|Penken Nordhangabfahrt
+R|hochzillertal|rood|10|Rennstrecke
+R|hochzillertal|blauw|Z|Zentralstation
+R|hintertux|rood|6|Schlegeis
+R|arena|zwart||Zwarte piste
+R|arena|blauw|84|Piste 84
+R|arena|blauw||Blauwe piste
+R|arena|rood|51|Piste 51
+R|arena|rood|78|Piste 78
+R|spieljoch|rood|5|Piste 5
+R|mayrhofen|blauw||Blauwe piste
+R|mayrhofen|blauw|28|Penken Familienabfahrt
+R|mayrhofen|blauw|10|Piste 10
+R|hintertux|blauw|3|Tuxer Fernerhaus
+R|hintertux|rood|17a|Tuxerjoch
+R|hochzillertal|zwart|12|Topjet - Schwarz
+R|mayrhofen|zwart|46|Neurautabfahrt
+R|arena|rood|14a|Piste 14a
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|blauw||Blauwe piste
+R|arena|rood|31a|Piste 31a
+R|mayrhofen|blauw|51|Babytour
+R|hintertux|rood|11|Kaserer
+R|hintertux|blauw||Blauwe piste
+R|hintertux|blauw|3|Tuxer Fernerhaus
+R|arena|blauw|55b|Piste 55b
+R|arena|route||Skiroute
+R|hintertux|zwart|11b|Sonnenhang
+R|arena|rood|85|Piste 85
+R|hochzillertal|blauw|14|Piste 14
+R|hochzillertal|rood|5|Piste 5
+R|hintertux|rood|1|Schwarze Pfanne
+R|arena|rood|40a|Piste 40a
+R|hochzillertal|blauw|14|Piste 14
+R|mayrhofen|blauw|67|Rastkogel Weit offen
+R|mayrhofen|blauw|7a|Piste 7a
+R|arena|blauw|84|Piste 84
+R|arena|rood||Rode piste
+R|hintertux|route||Funslope Hintertux
+R|mayrhofen|rood|33|Knorren
+R|spieljoch|rood||Rode piste
+R|arena|rood|86|Piste 86
+R|arena|blauw||Speedcheck
+R|arena|rood|31|Piste 31
+R|hochzillertal|blauw|11|Piste 11
+R|arena|rood|52a|Piste 52a
+R|hochzillertal|blauw||Blauwe piste
+R|arena|blauw||Blauwe piste
+R|mayrhofen|blauw||Blauwe piste
+R|mayrhofen|blauw|7a|Piste 7a
+R|mayrhofen|rood|49|Piste 49
+R|hochzillertal|rood||Rode piste
+R|hintertux|blauw|3|Tuxer Fernerhaus
+R|arena|rood|40b|Piste 40b
+R|arena|rood|80|Piste 80
+R|arena|blauw||Blauwe piste
+R|hochzillertal|rood||Rode piste
+R|arena|rood|19b|Piste 19b
+R|hochzillertal|blauw|14|Piste 14
+R|mayrhofen|route||Vans Penken Park
+R|mayrhofen|rood|69|Skiroute Weitental
+R|arena|blauw|18|Sportabfahrt
+R|arena|blauw||Blauwe piste
+R|hintertux|blauw||Blauwe piste
+R|hintertux|blauw|14|Höllscharte
+R|arena|route||ehemalige Mittelstationspiste
+R|mayrhofen|blauw|28|Penken Familienabfahrt
+R|mayrhofen|blauw||Blauwe piste
+R|mayrhofen|blauw|67|Rastkogel Weit offen
+R|mayrhofen|blauw|77|Talabfahrt
+R|hochzillertal|zwart|17|Skiroute 17 - Talabfahrt Aschau
+R|mayrhofen|blauw||Blauwe piste
+R|mayrhofen|blauw||Zauberwald
+R|arena|blauw|60|Piste 60
+R|hintertux|blauw|16|Mahlgrube
+R|hochzillertal|rood||Rode piste
+R|hochzillertal|zwart||Zwarte piste
+R|arena|blauw|32|Piste 32
+R|hintertux|rood||Rode piste
+R|hochzillertal|blauw|9, 9a|Piste 9, 9a
+R|mayrhofen|rood||Rode piste
+R|hintertux|rood|11a|Kaserereck
+R|arena|rood|20|Piste 20
+R|mayrhofen|blauw|53|Piste 53
+R|hochzillertal|zwart|7|Krössbichl zur Talstation Schnee Express
+R|hochzillertal|zwart||Zwarte piste
+R|hochzillertal|rood||Rode piste
+R|arena|rood||Rode piste
+R|hochzillertal|blauw|Z|Zentralstation
+R|hintertux|rood|6|Schlegeis
+R|arena|rood|13|Piste 13
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|rood||Rode piste
+R|arena|blauw|60|Piste 60
+R|hochzillertal|rood|10|DSL Pfaffenbühel Berg zu Tal
+R|hochzillertal|blauw||Blauwe piste
+R|spieljoch|rood|4|Piste 4
+R|hochzillertal|blauw|14|Piste 14
+R|arena|rood|10|Piste 10
+R|arena|blauw|18|Sportabfahrt
+R|arena|blauw||Blauwe piste
+R|arena|blauw|60|Piste 60
+R|arena|zwart|10|Talabfahrt Zell am Ziller
+R|mayrhofen|blauw|20|Horberg Baby Tour Penken
+R|arena|blauw|72|Piste 72
+R|arena|zwart|10|Talabfahrt Zell am Ziller
+R|arena|blauw||Blauwe piste
+R|mayrhofen|zwart|16|Black Attack
+R|hochzillertal|blauw||Blauwe piste
+R|arena|blauw|76|Piste 76
+R|arena|rood|78|Piste 78
+R|arena|rood|52|Piste 52
+R|hochzillertal|rood||Rode piste
+R|hochzillertal|blauw|13|Gilfert, Pfaffenbichl, 8er Jet Berg zu Tal
+R|mayrhofen|rood|34|Harakiri
+R|mayrhofen|rood|15|Penken Nordhang
+R|hochzillertal|rood|11|Rennstrecke
+R|mayrhofen|rood|3|Filzen
+R|arena|rood|1a|Piste 1a
+R|hochzillertal|rood||Rode piste
+R|hochzillertal|zwart|4|Piste 4
+R|arena|blauw||Blauwe piste
+R|mayrhofen|blauw|14|Penken Tappenalm
+R|hochzillertal|rood|6|Piste 6
+R|arena|rood|15|Piste 15
+R|hochzillertal|blauw|13|Pfaffenbichl
+R|mayrhofen|blauw|51|Piste 51
+R|mayrhofen|zwart|45|Neurautabfahrt
+R|arena|rood||Rode piste
+R|hochzillertal|rood|13|Piste 13
+R|hochzillertal|blauw|13, 14|Gilfert, Pfaffenbichl, 13
+R|mayrhofen|blauw|63|Rastkogel Zeigerspitze
+R|hintertux|rood|11a|Kaserereck
+R|arena|blauw|71|Piste 71
+R|hintertux|blauw|13|Gletscherzunge
+R|hochzillertal|rood|3|KSB Holzalm Berg zu Tal
+R|mayrhofen|blauw|51|Piste 51
+R|hochzillertal|rood||Rode piste
+R|mayrhofen|blauw|1|Zauberwald
+R|arena|blauw|32|Piste 32
+R|hochzillertal|rood|8|Piste 8
+R|arena|blauw||Blauwe piste
+R|mayrhofen|blauw|4|Ahorn Ebenwald
+R|mayrhofen|blauw|63|Rastkogel Zeigerspitze
+R|mayrhofen|blauw|67a|Rastkogel Weit offen
+R|arena|rood|31a|Piste 31a
+R|hochzillertal|zwart|7|Piste 7
+R|hochzillertal|zwart|6|DSL Pfaffenbühel Berg zu Tal
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|rood||Rode piste
+R|mayrhofen|rood||Rode piste
+R|mayrhofen|zwart|12|Devil's Run
+R|arena|rood|20|Piste 20
+R|hochzillertal|zwart|6|DSL Pfaffenbühel Berg zu Tal
+R|hintertux|rood|2|Spannagelabfahrt
+R|hochzillertal|rood||Stephan Eberharter Goldpiste
+R|hintertux|rood|3|Tuxer Fernerhaus
+R|arena|blauw|85|Piste 85
+R|hochzillertal|rood||Rode piste
+R|mayrhofen|zwart|56|Rastkogel Gspielkopfabfahrt
+R|arena|zwart|42|Piste 42
+R|mayrhofen|rood|64|Rastkogel Alter Hochleger
+R|arena|blauw|4|Piste 4
+R|hochzillertal|zwart||Zwarte piste
+R|mayrhofen|rood|31|Penken Lärchwald
+R|hochzillertal|blauw|13|Piste 13
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|rood|2|KSB Holzalm Berg zu Tal
+R|mayrhofen|rood||Rode piste
+R|arena|blauw||Blauwe piste
+R|mayrhofen|blauw||Blauwe piste
+R|mayrhofen|blauw|10|Vans Penken Park
+R|mayrhofen|rood|13|Piste 13
+R|hintertux|blauw||Blauwe piste
+R|mayrhofen|rood|27|Penken Mittlere
+R|arena|rood|15|Piste 15
+R|hochzillertal|blauw||Blauwe piste
+R|mayrhofen|blauw||Blauwe piste
+R|hochzillertal|blauw|9|Piste 9
+R|mayrhofen|blauw|5|Talabfahrt Lanersbach Zentrum
+R|hintertux|rood||Rode piste
+R|hochzillertal|rood|10|Gilfert, Pfaffenbichl
+R|mayrhofen|zwart|5|Ahorn Talabfahrt
+R|arena|blauw||Blauwe piste
+R|hintertux|blauw||Blauwe piste
+R|hochzillertal|blauw||Blauwe piste
+R|hochzillertal|blauw|Z|Zentralstation
+R|arena|blauw||Blauwe piste
+R|hochzillertal|rood|14|Pfaffenbichl
+R|mayrhofen|blauw|12a|Piste 12a
+R|hochzillertal|blauw|13|Piste 13
+R|hochzillertal|zwart||Zwarte piste
+R|mayrhofen|blauw|11|Penken Gerent
+R|hochzillertal|rood|1|Stephan Eberharter Goldpiste
+R|arena|rood|82|Piste 82
+R|hintertux|blauw|9|Olperer
+R|mayrhofen|blauw|63|Rastkogel Zeigerspitze
+R|mayrhofen|blauw|2|Ahorn Nord
+R|hochzillertal|blauw|13|Pfaffenbichl
+R|hochzillertal|blauw|11|Pfaffenbichl
+R|arena|rood|53a|Piste 53a
+R|hintertux|rood|11a|Kaserereck
+R|arena|zwart|36a|Piste 36a
+R|arena|blauw|32|Gerloser Wiesenweg
+R|spieljoch|blauw||Verbindung
+R|hintertux|blauw||Blauwe piste
+R|spieljoch|zwart||Zwarte piste
+R|mayrhofen|blauw||Blauwe piste
+R|hintertux|rood|1|Schwarze Pfanne

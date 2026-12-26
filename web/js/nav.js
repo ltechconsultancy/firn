@@ -13,6 +13,7 @@ import * as N from './route.js';
 import * as V from './klap.js';
 import * as W from './aanloop.js';
 import * as C from './kompas.js';
+import * as melding from './melding.js';
 
 const S = { mode: null, dest: null, from: null, level: 'gemiddeld', prefer: 'fast', r: null, t: null, pos: null, free: false, over: false, ...store.get('nav-pref', {}) };
 const sound = { say: true, buzz: true, ...store.get('nav-geluid', {}) };
@@ -99,8 +100,9 @@ function mode(m) {
 export function close() {
   C.want('begin', false);
   if (S.mode === 'go') feed(false);
-  Object.assign(S, { mode: null, r: null, t: null, dest: null, from: null, end: false, stuck: null, over: false, pos: null, note: null, way: null, back: null, prop: null, base: null, asked: false, saved: null, k: null });
+  Object.assign(S, { mode: null, r: null, t: null, dest: null, from: null, end: false, stuck: null, over: false, pos: null, note: null, way: null, back: null, prop: null, base: null, asked: false, saved: null, k: null, told: 0, f: null });
   store.del('nav');
+  melding.nav(null);
   box?.remove(); if (box) put(box, '');
   M.navRoute(map, null); M.navWay(map, null);
   mode(null);
@@ -219,6 +221,37 @@ function tight(r, from = 0, done = 0) { // done < 0: zo lang duurt het minstens 
 }
 const tightText = (k, way) => (k.late && k.end < Date.now() ? `De liften bij ${k.s.label} zijn al dicht, uiterlijk sinds ${hm(k.end)}.` : k.late ? `Je bent ${way ? 'op zijn vroegst ' : ''}rond ${hm(k.at)} bij ${k.s.label}. De liften sluiten daar uiterlijk om ${hm(k.end)}.` : `Krap: ${way ? 'op zijn vroegst ' : ''}rond ${hm(k.at)} bij ${k.s.label}, en de liften sluiten daar uiterlijk om ${hm(k.end)}.`);
 
+// ---------- de melding van Android ----------
+const mark = s => (s.type === 'run' ? s.c : s.type === 'lift' ? 'lift:' + (s.t || 'lift') : 'lift:lopen'), numOf = s => (s.type === 'run' ? two(s.num || '') : '');
+/** Wat er nu in de melding hoort: hetzelfde als in beeld, maar ook met het scherm uit. Android bewaakt zelf hoe oud het is (t = de laatste goede meting). */
+function tell() {
+  if (S.mode !== 'go' || !S.r) return melding.nav(null);
+  const { r, t, dest, way: w, f } = S, base = { t: f && !S.t?.weak || w ? S.seen || '' : S.told || '', area: area(), say: +sound.say };
+  if (f && !t?.weak) S.told = S.seen;
+  if (S.end) return melding.nav({ ...base, k: 'end', name: bare(dest.label, dest.num) });
+  const o = resting(r), k = S.k, warn = S.shutSaid ? `${S.shutSaid} is dicht` : o ? `Liften dicht${o.next ? `, open ${openText(o)}` : ''}` : k ? `${k.late ? 'Liften dicht om' : 'Krap: lift dicht om'} ${hm(k.end)}` : '';
+  if (w) {
+    const deg = S.pos && w.d != null ? (Math.atan2((w.c[0] - S.pos[0]) * 75700, (w.c[1] - S.pos[1]) * 111195) * 180 / Math.PI + 360) % 360 : null, s = w.s;
+    return melding.nav({ ...base, k: 'way', m: w.d == null ? null : Math.round(w.d), deg: deg == null ? null : Math.round(deg), name: w.label, c: s && mark(s), num: s && numOf(s), left: Math.round(r.s), warn });
+  }
+  const full = melding.route(r), all = Math.max(1, r.s), route = r.steps.map(s => `${Math.max(1, Math.round(s.s))}:${s.type === 'run' ? s.c : 'lift'}`).join(), at = S.f && { lat: S.f.lat, lon: S.f.lon };
+  if (!t) return melding.nav({ ...base, t: '', k: 'nav', name: r.steps[0] ? nameOf(r.steps[0]) : bare(dest.label, dest.num), c: r.steps[0] && mark(r.steps[0]), num: r.steps[0] && numOf(r.steps[0]) });
+  const pos = { ...at, along: Math.round(full - t.left) };
+  if (S.stuck) return melding.nav({ ...base, ...pos, k: 'off', m: Math.round(t.offBy), name: S.stuck.text });
+  const n = t.next, then = r.steps[t.step + 2], lift = t.now.type === 'lift';
+  let ico = 'vlag', lead = 'Bestemming';
+  if (n) { ico = n.type === 'run' ? t.turn || 'rechtdoor' : n.type === 'lift' ? n.t || 'lift' : 'lopen'; lead = n.type === 'lift' ? `Neem de lift${n.dir === 'down' ? ' omlaag' : ''}` : n.type === 'walk' ? 'Loop een stukje' : TURN[t.turn] || 'Naar'; }
+  if (lift) { ico = t.now.t || 'lift'; lead = `Na de lift ${lead.charAt(0).toLowerCase()}${lead.slice(1)}`; }
+  melding.nav({
+    ...base, ...pos, k: lift ? 'lift' : 'nav', ico, lead, m: Math.round(t.toNext), min: lift ? inLift(t) : null, warn, route,
+    c: n ? mark(n) : '', num: n ? numOf(n) : '', name: !n ? bare(dest.label, dest.num) : n.type === 'walk' ? short(n.m) : nameOf(n),
+    'then.c': then && mark(then), 'then.num': then && numOf(then), 'then.name': then && nameOf(then), 'then.st': then && statusKnown() ? { open: 'open', shut: 'dicht' }[D.byId[then.ids?.[0]]?.properties.st] : null,
+    left: Math.round(t.leftS), dist: Math.round(r.steps.slice(t.step).reduce((a, s, i) => a + (s.type !== 'run' ? 0 : i ? s.m : t.toNext), 0)), done: +Math.max(0, Math.min(1, 1 - t.leftS / all)).toFixed(3),
+  });
+}
+/** Een knop in de melding (NoteReceiver.java). */
+if (typeof window !== 'undefined') window.onFirnNote = a => { if (S.mode !== 'go') return; if (a === 'say') ACT.say(); else if (a === 'navstop') { closeModal(); close(); } };
+
 // ---------- resultaat ----------
 const WALK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 9v6l-4 6 M12 15l4 6 M7 13l5-4 5 3"/><circle cx="12" cy="4.500" r="2"/></svg>';
 const stepBadge = s => (s.type === 'run' ? `<span class="shield ${s.c}">${esc(two(s.num)) || I.peak}</span>` : `<span class="shield lift">${s.type === 'lift' ? liftIcon(s.t) : WALK}</span>`);
@@ -298,6 +331,7 @@ function start(o) {
   trip();
   mode('go');
   paint();
+  tell();
   if (S.pos || way) camera(true);
   if (way && !o) { say(`Navigatie staat klaar. Begin bij ${way.say}.`); buzz('kort'); }
 }
@@ -368,7 +402,8 @@ function reenter(f) {
 }
 const sigOf = r => r.steps.map(s => s.id || s.type).join();
 /** Eén meting. Mag nooit van een timer of van tekenen afhangen: met het scherm uit komt alleen dit door. */
-export function fix(f, pre = '') {
+export function fix(f, pre = '') { step(f, pre); tell(); }
+function step(f, pre) {
   if (S.mode !== 'go' || S.end || f?.lat == null) return;
   S.pos = [f.lon, f.lat]; S.f = f; S.seen = Date.now();
   if (!document.hidden) { K.setMe(f.lon, f.lat, false, f.acc || 0); C.gps(f); }
@@ -509,7 +544,7 @@ export function statusChanged() {
     S.shutSaid = shut.label;
     const q = N.starts({ ...opts(null), to: S.dest.to, at: S.pos })[0];
     if (q?.route.ok) { S.r = q.route; S.sig = sigOf(S.r); S.base = { to: { lift: q.lift, at: 'bottom' }, label: q.label }; S.way = entry(goal()); feed(true, S.way); trip(); say(`${shut.label} is dicht. Nieuwe route. Begin bij ${S.way.say}.`); buzz('kort'); } else say(`Let op. ${shut.label} is dicht.`);
-    S.note = { text: `${shut.label} is dicht`, at: Date.now() + 60e3 }; paint(); draw(); camera(true);
+    S.note = { text: `${shut.label} is dicht`, at: Date.now() + 60e3 }; paint(); draw(); camera(true); tell();
   }
 }
 
@@ -578,7 +613,7 @@ const ACT = {
   voice() { mute = false; native.openSettings('voice'); },
   look(b) { fitRoute([S.r.steps[+b.dataset.i]]); },
   follow() { S.free = false; draw(); camera(true); },
-  say() { sound.say = !sound.say; keepSound(); draw(); if (sound.say) say('Stem aan.'); }, buzz() { sound.buzz = !sound.buzz; keepSound(); draw(); buzz('kort'); },
+  say() { sound.say = !sound.say; keepSound(); draw(); tell(); if (sound.say) say('Stem aan.'); }, buzz() { sound.buzz = !sound.buzz; keepSound(); draw(); buzz('kort'); },
   steps() {
     const at = S.t?.step || 0;
     modal(`<div class="head"><h1>Stappen</h1><button class="btn sq" data-act="close" aria-label="Sluiten">${I.x}</button></div><div class="list nv-steps">${S.r.steps.slice(at).map(stepRow).join('')}</div>

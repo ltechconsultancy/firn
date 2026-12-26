@@ -6,6 +6,7 @@ import * as live from './live.js';
 import { AREAS } from './names.js';
 import { go } from './app.js';
 import * as K from './klap.js';
+import { demo } from './meldkeuze.js';
 
 let el, t0, net = null;
 const V = { ok: ['Werkt', 'ok', I.check], bad: ['Werkt niet', 'no', I.x], none: ['Niet aanwezig', 'soft', I.x], wait: ['Nog niet getest', 'soft', I.help], todo: ['Regelen', 'warn', I.warn] };
@@ -47,6 +48,16 @@ export function mode(r) {
   if (r.off) return ['ok', 'Gewoon', `De processor blijft wakker. ${WHY[r.why] || ''} ${same}`];
   return ['wait', 'Gewoon', `${WHY[r.why] || ''} ${r.active && !['start', 'scherm', 'proef'].includes(r.why) ? 'Straks probeert Firn het nog eens. ' : ''}${same}`];
 }
+/** Mag de melding er zijn, en staat hij ook op het vergrendelscherm? n: native.noteState(). */
+export function noteRow(d, n) {
+  const xiaomi = /xiaomi|redmi|poco/i.test(d.model || ''), hidden = n.lock === false || n.channelLock === false;
+  const [st, txt, btn] = !d.perm?.notify ? ['todo', 'Zonder toestemming zie je geen melding: geen afslagen, geen snelheid.', ['note', 'Regel']]
+    : n.channel === false ? ['todo', 'De soort "Navigatie en opname" staat uit bij Android.', ['note', 'Zet aan']]
+      : hidden ? ['todo', 'Hij staat niet op je vergrendelscherm. Dat zet je aan bij de meldingen van Android.', ['note', 'Regel']]
+        : ['ok', `Navigatie, opname en open liften, in de balk en op je vergrendelscherm.${xiaomi ? ' Staat hij niet op je vergrendelscherm? Zet dan bij Instellingen "Op vergrendelscherm tonen" aan.' : ''}`, xiaomi ? ['note', 'Instellingen'] : null];
+  const more = d.perm?.notify && n.style ? `<div class="twee"><button class="btn" data-act="demo" data-on="${!n.demo}">${n.demo ? 'Stop voorbeeld' : 'Voorbeeld tonen'}</button><button class="btn" data-act="melding">Stijl kiezen</button></div>` : '';
+  return row(st, 'Melding', '', txt, btn).replace(/<\/div>$/, `${more}</div>`);
+}
 const WIND = ['noord', 'noordoost', 'oost', 'zuidoost', 'zuid', 'zuidwest', 'west', 'noordwest'];
 /** Werkt het kompas, en hoe ver kan het ernaast zitten? Boven de 45 graden toont de kaart geen kijkrichting (richting.js). */
 export function compassRow(k, field, waited) {
@@ -69,7 +80,7 @@ function draw() {
       ok: 'Firn gebruikt hem voor hoogteverschil, geijkt met het hoogtemodel.', none: 'Geen probleem: de hoogte komt uit gps en het hoogtemodel.',
       bad: 'De sensor bestaat, maar geeft geen metingen. De hoogte komt uit gps en het hoogtemodel.', wait: 'De sensor bestaat. Wacht op de eerste meting.' }[pj]));
     R.rec.push(d.battery?.unrestricted ? row('ok', 'Geen batterijbeperking', '', 'Android laat de opname doorlopen met het scherm uit.') : row('todo', 'Batterijbeperking', '', 'Android kan de opname stoppen als het scherm uit is.', ['battery', 'Regel']));
-    R.rec.push(d.perm?.notify ? row('ok', 'Meldingen', '', 'Je ziet in de balk dat de opname loopt.') : row('todo', 'Meldingen', '', 'Zonder melding zie je niet dat de opname loopt.', ['app', 'Regel']));
+    R.rec.push(noteRow(d, native.noteState()));
     { const a = native.state().auto; if (a) R.rec.push(a.sensor ? row('ok', 'Seintje bij beweging', '', 'Daardoor kan de gps uit in de hut en voor de eerste lift.') : row('none', 'Seintje bij beweging', '', 'Automatisch opnemen werkt, maar Firn kijkt vaker met de gps en pauzeert niet.')); }
     const L = d.lastRecording, gap = L?.longestGapS, pct = L?.expected ? Math.min(100, L.points / L.expected * 100) : null, bt = L?.battery;
     R.rec.push(!L ? row('wait', 'Opname met scherm uit', '', 'Maak een opname van een paar minuten met het scherm uit. Daarna staat hier of Android hem onderbrak.')
@@ -100,4 +111,4 @@ function draw() {
     ${d?.battery ? `<p class="small">Batterij nu ${num(d.battery.pct)}%${d.battery.charging ? ', laadt op' : ''}. Sensoren en gps staan alleen aan zolang dit scherm open is${native.state().recording ? ', en tijdens de opname' : ''}.</p>` : ''}`);
   if (!same) page.scrollTop = sc;
 }
-export const acts = { back: () => go(native.has() ? 'opnemen' : 'info'), settings: b => native.openSettings(b.dataset.w) };
+export const acts = { back: () => go(native.has() ? 'opnemen' : 'info'), melding: () => go('melding'), demo(b) { demo(b.dataset.on === 'true'); draw(); }, settings: b => native.openSettings(b.dataset.w) };

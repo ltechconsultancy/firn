@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Navigatie als Live Update (Android 16), als je dat aanzet. Android vraagt hier niets voor -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Na herstart midden in een opname: melding 'Opname onderbroken' -->
@@ -58,6 +60,15 @@
             android:name=".RecorderService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- Toestelcheck, Voorbeeld tonen: hooguit anderhalve minuut -->
+        <service
+            android:name=".DemoService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
+
+        <!-- Knoppen in de melding -->
+        <receiver android:name=".NoteReceiver" android:exported="false" />
 
         <receiver android:name=".ResumeReceiver" android:exported="false">
             <intent-filter>

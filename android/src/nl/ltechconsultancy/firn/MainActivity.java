@@ -69,6 +69,7 @@ public class MainActivity extends Activity {
         event("state");
         if (Rec.fixes != null && !Rec.navigating) navigating(); // aanloop vanzelf afgelopen
     };
+    private final Rec.Acts onAct = act -> js("window.onFirnNote&&window.onFirnNote('" + act + "')"); // vaste woorden uit NoteView
     private final Runnable onUpdate = () -> js("window.onFirnUpdate&&window.onFirnUpdate()");
     private int[] insets = new int[4]; // boven, rechts, onder, links in px
     private String perms = "";
@@ -117,6 +118,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new MediaBridge(this), "FirnDeel"); // foto's en video's delen
         web.addJavascriptInterface(new Updater.Js(this), "FirnUpdate");
         web.setWebViewClient(client());
+        Rec.acts = onAct;
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
                 geolocation(origin, cb);
@@ -403,6 +405,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         if (stopDialog != null) stopDialog.dismiss();
         if (Rec.fixes == onFix) endNavigation();
+        if (Rec.acts == onAct) Rec.acts = null;
         if (Rec.listener == onChange) Rec.listener = null;
         if (Updater.get(this).listener == onUpdate) Updater.get(this).listener = null;
         if (web != null) {
@@ -495,6 +498,15 @@ public class MainActivity extends Activity {
         requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
     }
 
+    /** Voorbeeld tonen zonder toestemming: eerst vragen, en na "niet meer vragen" naar de instellingen. */
+    void askNotifications() {
+        if (Build.VERSION.SDK_INT < 33 || prefs().getBoolean("askedNotify", false) && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) openSettings("note");
+        else {
+            prefs().edit().putBoolean("askedNotify", true).apply();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+        }
+    }
+
     private void geolocation(String origin, GeolocationPermissions.Callback cb) {
         if (!own(Uri.parse(origin))) {
             cb.invoke(origin, false, false);
@@ -552,7 +564,7 @@ public class MainActivity extends Activity {
         startSafely(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
     }
 
-    /** what = battery | autostart | location | voice | app */
+    /** what = battery | autostart | location | voice | note | live | app */
     @SuppressLint("BatteryLife")
     void openSettings(String what) {
         switch (String.valueOf(what)) {
@@ -589,6 +601,14 @@ public class MainActivity extends Activity {
                 break;
             case "voice": // Nederlandse stem kiezen of downloaden
                 if (!startSafely(new Intent("com.android.settings.TTS_SETTINGS"))) startSafely(new Intent(Settings.ACTION_SETTINGS));
+                break;
+            case "note": { // op HyperOS staan hier ook "op vergrendelscherm tonen" en de vorm van de melding
+                Intent app = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                if (!startSafely(app)) appDetails();
+                break;
+            }
+            case "live":
+                if (!startSafely(new Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS").putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))) openSettings("note");
                 break;
             default:
                 appDetails();

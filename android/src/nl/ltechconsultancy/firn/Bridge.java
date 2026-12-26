@@ -250,6 +250,68 @@ final class Bridge {
         return result(Bron.start(key, BuildInfo.VERSION, android.os.SystemClock.elapsedRealtime(), (k, ok, status) -> a.runOnUiThread(() -> a.fetched(k, ok, status))));
     }
 
+    // ------------------------------------------------------------------ de melding
+
+    /** Wat de navigatie nu weet, regels sleutel=waarde (web/js/melding.js, Nav.java). Leeg = er wordt niet genavigeerd. */
+    @JavascriptInterface public String note(String text) {
+        if (!a.pageOk) return FAIL;
+        Rec.noteNav(text);
+        return OK;
+    }
+
+    /** De lijn van de route, voor de kaartstrook: "lat,lon;lat,lon" in graden x 1e5. Eén keer per route. */
+    @JavascriptInterface public String noteRoute(String text) {
+        if (!a.pageOk || text == null) return FAIL;
+        try {
+            Rec.board.route = text.isEmpty() ? null : new Strip.Line(text);
+            return OK;
+        } catch (RuntimeException e) {
+            return FAIL;
+        }
+    }
+
+    /** Stand van de skigebieden, één regel per gebied (Area.java). Blijft bewaard. */
+    @JavascriptInterface public String noteAreas(String text) {
+        if (!a.pageOk || text == null) return FAIL;
+        Rec.noteAreas(a, text);
+        return OK;
+    }
+
+    /** {style: zwart|lime|kaart, small, secret, live, canLive, liveNo, allowed, channel, quiet, channelLock, lock, demo}. */
+    @JavascriptInterface public String noteState() {
+        if (!a.pageOk) return "{}";
+        try {
+            return Rec.noteJson(a).toString();
+        } catch (JSONException | RuntimeException e) {
+            Log.w(Rec.TAG, "noteState", e);
+            return "{}";
+        }
+    }
+
+    /** key: style | small | secret | live. Werkt meteen door in de melding die er staat. */
+    @JavascriptInterface public String setNote(String key, String value) {
+        if (!a.pageOk || key == null || value == null) return FAIL;
+        Rec.setNote(a, key, value);
+        return OK;
+    }
+
+    /** Alle standen na elkaar als echte melding, met testgegevens. reason: notify (geen toestemming) | service. */
+    @JavascriptInterface public String noteDemo(boolean on) {
+        if (!a.pageOk) return FAIL;
+        if (!on) {
+            a.runOnUiThread(() -> {
+                DemoService d = DemoService.instance;
+                if (d != null) d.end();
+            });
+            return OK;
+        }
+        if (!Rec.notifyOk(a)) {
+            a.runOnUiThread(a::askNotifications);
+            return result("notify");
+        }
+        return DemoService.start(a) ? OK : result("service");
+    }
+
     @JavascriptInterface public String device() {
         if (!a.pageOk) return "{}";
         try {

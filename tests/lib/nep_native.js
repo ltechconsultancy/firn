@@ -37,6 +37,12 @@
     goOn: () => { log.push(['goOn']); const t = tracks.find(x => x.id === A.day); if (!t) return S({ ok: false, reason: 'gone' }); rec = A.day; A.day = null; A.state = 'opnemen'; return S({ ok: true }); },
     // ---- liftstatus vaker (Bron.java). bron: { sleutel: tekst } in open(); de tekst zelf komt van /bron/<sleutel>, zie app.mjs
     page: key => { log.push(['page', key]); setTimeout(() => window.onFirnPage?.({ key, ok: !!F.bron?.includes(key), status: F.bron?.includes(key) ? 200 : 0 }), 30); return S({ ok: true }); },
+    // ---- de melding (Rec.java, Board.java). native: { note: { style, small, secret, live, canLive, allowed, channel, lock, ... } }
+    note: text => { log.push(['note', text]); return S({ ok: true }); }, noteRoute: text => { log.push(['noteRoute', text]); return S({ ok: true }); }, noteAreas: text => { log.push(['noteAreas', text]); return S({ ok: true }); },
+    noteState: () => S({ style: 'zwart', small: false, secret: false, live: false, canLive: false, liveNo: false, allowed: d.perm.notify, channel: true, quiet: false, channelLock: true, lock: null, demo: false, ...F.note }),
+    setNote: (k, v) => { log.push(['setNote', k, v]); F.note = { ...F.note, [k]: v === 'true' ? true : v === 'false' ? false : v }; return S({ ok: true }); },
+    noteDemo: on => { log.push(['noteDemo', on]); if (on && !d.perm.notify) return S({ ok: false, reason: 'notify' }); F.note = { ...F.note, demo: on }; return S({ ok: true }); },
+    done: text => { log.push(['done', text]); }, // alleen in ververs.html (Refresher.java)
     // ---- navigeren (AUTO). Metingen komen uit het lopende spoor; een test kan ook zelf window.onFirnFix({...}) aanroepen.
     say: text => { log.push(['say', text]); return S(F.voice === false ? { ok: false, reason: 'voice' } : { ok: true }); },
     vibrate: p => { log.push(['vibrate', JSON.parse(p)]); return S({ ok: true }); },

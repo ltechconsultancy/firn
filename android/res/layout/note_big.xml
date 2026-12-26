@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Uitgeklapt en op het vergrendelscherm. Eén opzet voor alle standen en stijlen: NoteView zet aan wat nodig is en geeft de kleuren (Look) -->
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <ImageView android:id="@+id/card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_alignTop="@+id/body" android:layout_alignBottom="@+id/body" android:src="@drawable/n_card" android:scaleType="fitXY" />
+    <LinearLayout android:id="@+id/body" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="9dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_marginEnd="12dp" android:orientation="horizontal" android:gravity="center_vertical">
+            <FrameLayout android:id="@+id/tile" android:layout_width="50dp" android:layout_height="50dp" android:padding="2dp" android:layout_marginEnd="11dp" android:visibility="gone">
+                <FrameLayout android:id="@+id/tileIn" android:layout_width="match_parent" android:layout_height="match_parent">
+                    <ImageView android:id="@+id/icon" android:layout_width="36dp" android:layout_height="36dp" android:layout_gravity="center" android:scaleType="fitCenter" />
+                </FrameLayout>
+            </FrameLayout>
+            <ImageView android:id="@+id/big" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" />
+            <FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+            <ImageView android:id="@+id/rBadge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" android:layout_marginStart="8dp" android:visibility="gone" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:orientation="vertical" android:gravity="end">
+                <ImageView android:id="@+id/r1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" android:visibility="gone" />
+                <ImageView android:id="@+id/r2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" android:layout_marginTop="3dp" android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_marginEnd="12dp" android:orientation="vertical">
+        <ImageView android:id="@+id/lead" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" android:layout_marginTop="7dp" android:visibility="gone" />
+        <LinearLayout android:id="@+id/goal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
+            <ImageView android:id="@+id/badge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" android:layout_marginEnd="8dp" android:visibility="gone" />
+            <ImageView android:id="@+id/name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/then" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
+            <ImageView android:id="@+id/thenLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" android:layout_marginEnd="6dp" />
+            <ImageView android:id="@+id/thenBadge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" android:layout_marginEnd="6dp" android:visibility="gone" />
+            <ImageView android:id="@+id/thenName" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" />
+        </LinearLayout>
+        <FrameLayout android:id="@+id/statsBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:visibility="gone">
+            <ImageView android:id="@+id/stats" android:layout_width="match_parent" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter" />
+            <ImageView android:id="@+id/statsLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter" />
+        </FrameLayout>
+        <ImageView android:id="@+id/lead2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" android:layout_marginTop="7dp" android:visibility="gone" />
+        <FrameLayout android:id="@+id/mapBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:padding="2dp" android:visibility="gone">
+            <ImageView android:id="@+id/map" android:layout_width="match_parent" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter" />
+        </FrameLayout>
+        <FrameLayout android:id="@+id/chartBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:visibility="gone">
+            <ImageView android:id="@+id/chart" android:layout_width="match_parent" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter" />
+            <ImageView android:id="@+id/chartLine" android:layout_width="match_parent" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter" />
+        </FrameLayout>
+        <FrameLayout android:id="@+id/barBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:visibility="gone">
+            <ImageView android:id="@+id/bar" android:layout_width="match_parent" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter" />
+            <ImageView android:id="@+id/barFill" android:layout_width="match_parent" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter" />
+        </FrameLayout>
+        <FrameLayout android:id="@+id/warnBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:padding="1.5dp" android:visibility="gone">
+            <FrameLayout android:id="@+id/warnIn" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="7dp" android:paddingEnd="7dp" android:paddingTop="4dp" android:paddingBottom="4dp">
+                <ImageView android:id="@+id/warn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" />
+            </FrameLayout>
+        </FrameLayout>
+        <ImageView android:id="@+id/foot" android:layout_width="match_parent" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter" android:layout_marginTop="6dp" android:visibility="gone" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/keys" android:layout_width="match_parent" android:layout_height="51dp" android:layout_marginStart="8dp" android:layout_marginEnd="8dp" android:orientation="horizontal" android:baselineAligned="false">
+            <FrameLayout android:id="@+id/k1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:paddingTop="7dp" android:paddingBottom="9dp" android:paddingStart="4dp" android:paddingEnd="4dp" android:visibility="gone">
+                <FrameLayout android:id="@+id/k1edge" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="2dp">
+                    <FrameLayout android:id="@+id/k1in" android:layout_width="match_parent" android:layout_height="match_parent">
+                        <ImageView android:id="@+id/k1t" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" android:layout_gravity="center" />
+                    </FrameLayout>
+                </FrameLayout>
+            </FrameLayout>
+            <FrameLayout android:id="@+id/k2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:paddingTop="7dp" android:paddingBottom="9dp" android:paddingStart="4dp" android:paddingEnd="4dp" android:visibility="gone">
+                <FrameLayout android:id="@+id/k2edge" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="2dp">
+                    <FrameLayout android:id="@+id/k2in" android:layout_width="match_parent" android:layout_height="match_parent">
+                        <ImageView android:id="@+id/k2t" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" android:layout_gravity="center" />
+                    </FrameLayout>
+                </FrameLayout>
+            </FrameLayout>
+            <FrameLayout android:id="@+id/k3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:paddingTop="7dp" android:paddingBottom="9dp" android:paddingStart="4dp" android:paddingEnd="4dp" android:visibility="gone">
+                <FrameLayout android:id="@+id/k3edge" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="2dp">
+                    <FrameLayout android:id="@+id/k3in" android:layout_width="match_parent" android:layout_height="match_parent">
+                        <ImageView android:id="@+id/k3t" android:layout_width="wrap_content" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" android:layout_gravity="center" />
+                    </FrameLayout>
+                </FrameLayout>
+            </FrameLayout>
+        </LinearLayout>
+    </LinearLayout>
+</RelativeLayout>

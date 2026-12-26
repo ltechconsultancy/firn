@@ -17,9 +17,12 @@ final class Rec {
     static void fix(Location l) { if (navigating) { sent++; if (page != null) page.accept(l); } }
     static boolean begin(Context c, String id) { try { active = id; return store.file(id).createNewFile(); } catch (IOException e) { return false; } }
     static void dayDone(Context c, String id, long from, long to, long s) { active = null; days.add(id + "," + now()); try { store.trim(id, from, to); } catch (IOException e) { throw new RuntimeException(e); } }
-    static Notification waiting(Context c, boolean g) { return new Notification(); }
     static String activeId(Context c) { return active; }
-    static Notification recording(Context c, long s, double m, boolean g, boolean p) { return new Notification(); }
+    static Board board = new Board(); static Names names = new Names(); static Note shown; static boolean secret, map; static int looks; static String face = "";
+    static Notification build(Context c, Note n) { shown = n; return new Notification(); }
+    static void show(Context c, Note n) { shown = n; notificationManager(c).notify(NID_REC, null); }
+    static boolean secret(Context c) { return secret; } static boolean map(Context c) { return map; } static void look(Context c) { looks++; } static String face(Context c) { return face; }
+    static Names names(Context c) { return names; } static void place(Context c, String a) { board.place = a; }
     static boolean gpsOn(Context c) { return true; }
     static void showBroken(Context c) { broken++; }
     static boolean stale(Context c, String id) { return false; }

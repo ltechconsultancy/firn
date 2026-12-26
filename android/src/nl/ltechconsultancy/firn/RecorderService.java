@@ -27,6 +27,8 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
 
+import java.io.BufferedReader;
+import java.io.FileReader;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,9 +58,17 @@ public class RecorderService extends Service implements LocationListener, Sensor
 
     private volatile Location last;
     private volatile long lastFixAt;           // elapsedRealtime
-    private long lastBattLog, lastNotify;
-    private String notified = "";
+    private long lastBattLog;
     private volatile boolean screenOn;
+
+    // ---- de melding: wat erin staat komt uit Rec.board, hier staat wanneer hij bijgewerkt wordt
+    private static final long TICK_MOVING = 5000, TICK_WAIT = 60_000;
+    private final NoteClock clock = new NoteClock();
+    private Day day;                           // cijfers van vandaag, null zolang ze nog gelezen worden
+    private volatile boolean must;             // meteen bijwerken: andere stand, een tik, of het scherm gaat aan
+    private volatile double lat = Double.NaN, lon = Double.NaN; // laatste plek, ook een grove
+    private double seenX = 1e9, seenY;         // hier zochten we het skigebied erbij
+    private final Runnable draw = this::draw;
 
     /** Alles op de thread 'opname' en het opruimen: zo blijft er na stoppen nooit een wakelock of gps-aanvraag hangen. */
     private final Object lock = new Object();
@@ -111,6 +121,8 @@ public class RecorderService extends Service implements LocationListener, Sensor
         @Override public void onLocationChanged(Location l) {
             synchronized (lock) {
                 if (thread == null || auto.state != Auto.WACHT) return;
+                lat = l.getLatitude();
+                lon = l.getLongitude();
                 step(() -> auto.coarseFix(l.getLatitude(), l.getLongitude(), l.hasAccuracy() ? l.getAccuracy() : 2000,
                         SystemClock.elapsedRealtime(), Rec.now()));
             }
@@ -158,7 +170,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
         String active = Rec.activeId(this);
         boolean on = Rec.auto(this);
         try {
-            startForeground(Rec.NID_REC, notice(Rec.gpsOn(this)), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            startForeground(Rec.NID_REC, first(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
         } catch (RuntimeException e) {
             // vanuit de achtergrond mag een locatieservice niet starten
             Log.w(Rec.TAG, "startForeground", e);
@@ -212,7 +224,8 @@ public class RecorderService extends Service implements LocationListener, Sensor
         }
         last = null;
         lastFixAt = 0;
-        notified = "";
+        day = null;
+        h.post(() -> readDay(active));
         // regel bij (her)start, behalve als Rec.start er net een schreef
         if (first && writer.points() > 0) Rec.logBattery(this, active, screenOnMs / 1000);
         lastBattLog = SystemClock.elapsedRealtime();
@@ -239,10 +252,12 @@ public class RecorderService extends Service implements LocationListener, Sensor
             newGate();
             screen = new BroadcastReceiver() {
                 @Override public void onReceive(Context c, Intent i) {
-                    screen(Intent.ACTION_SCREEN_ON.equals(i.getAction()));
+                    if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) note(true); // ontgrendeld
+                    else screen(Intent.ACTION_SCREEN_ON.equals(i.getAction()));
                 }
             };
             IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON);
+            f.addAction(Intent.ACTION_USER_PRESENT);
             f.addAction(Intent.ACTION_SCREEN_OFF);
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(screen, f, Context.RECEIVER_NOT_EXPORTED);
             else registerReceiver(screen, f);
@@ -285,8 +300,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
             return;
         }
         Rec.watchdog(this, true);
-        notified = "";
-        notification(Rec.gpsOn(this));
+        note(true);
         Rec.changed();
     }
 
@@ -383,8 +397,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
         }
         if (auto.state != was) {
             Log.i(Rec.TAG, "automatisch " + was + " -> " + auto.state);
-            notified = "";
-            notification(Rec.gpsOn(this));
+            note(true);
             Rec.watchdog(this, true);
             Rec.changed();
         }
@@ -415,6 +428,11 @@ public class RecorderService extends Service implements LocationListener, Sensor
                     break;
                 case Auto.STILL_HERE:
                     fill(e.to, null, now);
+                    dropPeek();
+                    break;
+                case Auto.MOVED:
+                    if (!peek.isEmpty()) fill(peek.get(peek.size() - 1).getTime(), peek.get(peek.size() - 1), now);
+                    auto.anchored();
                     dropPeek();
                     break;
                 case Auto.RESUME:
@@ -449,9 +467,9 @@ public class RecorderService extends Service implements LocationListener, Sensor
         long go = d < 8 ? to : Math.max(w.lastT(), Math.min(to - (long) (d / 15 * 1000), auto.leftAt > 0 ? auto.leftAt - 5000 : to - (long) (d / 4 * 1000)));
         for (long t = w.lastT() + 1000; t < to - 500; t += 1000) {
             double f = t <= go ? 0 : (t - go) / (double) (to - go);
-            w.add(t, la + f * ((next == null ? la : next.getLatitude()) - la), lo + f * ((next == null ? lo : next.getLongitude()) - lo),
-                    f > 0 && next.hasAltitude() ? alt + f * (next.getAltitude() - alt) : alt, Double.NaN,
-                    f > 0 ? d / (to - go) * 1000 : 0, Double.NaN, Double.NaN, now);
+            double y = la + f * ((next == null ? la : next.getLatitude()) - la), x = lo + f * ((next == null ? lo : next.getLongitude()) - lo);
+            double z = f > 0 && next.hasAltitude() ? alt + f * (next.getAltitude() - alt) : alt, v = f > 0 ? d / (to - go) * 1000 : 0;
+            if (w.add(t, y, x, z, Double.NaN, v, Double.NaN, Double.NaN, now) && day != null) day.add(t, y, x, z, Double.NaN, v, Double.NaN);
         }
         w.sync();
     }
@@ -473,6 +491,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
         writer = null;
         id = null;
         last = null;
+        day = null;
     }
 
     private void setGps(int want) {
@@ -561,8 +580,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
                 auto.enable(Rec.auto(this), Rec.rest(this), now, t);
                 if (stopped) auto.stopped(now, t);
             });
-            notified = "";
-            notification(Rec.gpsOn(this));
+            note(true);
         }
         if (w != null) w.close();
     }
@@ -800,10 +818,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
                 Rec.logBattery(this, cur, screenOnSeconds());
             }
             // met het scherm uit ziet niemand de melding; bij scherm aan wordt hij meteen bijgewerkt
-            if (screenOn && now - lastNotify >= 10_000) {
-                lastNotify = now;
-                notification(true);
-            }
+            if (screenOn && clock.due(Rec.board.nav != null, now)) note(false);
             if (firstFix) Rec.changed();
         }
         if (gate.mode() == BatchGate.GEBUNDELD && wake.isHeld()) wake.release();
@@ -824,12 +839,12 @@ public class RecorderService extends Service implements LocationListener, Sensor
 
     private boolean write(Location l, float p, long now) {
         TrackWriter w = writer;
+        double z = l.hasAltitude() ? l.getAltitude() : Double.NaN, b = Float.isNaN(p) ? Double.NaN : altitude(p);
+        double v = l.hasSpeed() ? l.getSpeed() : Double.NaN, acc = l.hasAccuracy() ? l.getAccuracy() : Double.NaN;
         try {
-            return w != null && w.add(l.getTime(), l.getLatitude(), l.getLongitude(),
-                    l.hasAltitude() ? l.getAltitude() : Double.NaN, Float.isNaN(p) ? Double.NaN : altitude(p),
-                    l.hasSpeed() ? l.getSpeed() : Double.NaN,
-                    l.hasAccuracy() ? l.getAccuracy() : Double.NaN,
-                    l.hasBearing() ? l.getBearing() : Double.NaN, now);
+            boolean ok = w != null && w.add(l.getTime(), l.getLatitude(), l.getLongitude(), z, b, v, acc, l.hasBearing() ? l.getBearing() : Double.NaN, now);
+            if (ok && day != null) day.add(l.getTime(), l.getLatitude(), l.getLongitude(), z, b, v, acc);
+            return ok;
         } catch (IOException e) {
             Log.w(Rec.TAG, "schrijven", e); // schijf vol: blijven proberen
             return false;
@@ -859,30 +874,114 @@ public class RecorderService extends Service implements LocationListener, Sensor
         return SensorManager.getAltitude(SensorManager.PRESSURE_STANDARD_ATMOSPHERE, hPa);
     }
 
-    private void notification(boolean gpsOn) {
-        TrackWriter w = writer;
-        String text = gpsOn + Rec.km(w == null ? 0 : w.distanceM()) + autoState() + (Rec.goal == null ? "" : Rec.goal.label);
-        if (text.equals(notified)) return;
-        notified = text;
-        Rec.notificationManager(this).notify(Rec.NID_REC, notice(gpsOn));
+    // ------------------------------------------------------------------ de melding
+
+    /** Laat de melding opnieuw bekijken. now: ook als hij net nog bijgewerkt is, of het scherm uit staat. Elke thread. */
+    void note(boolean now) {
+        Handler to = h;
+        if (to == null || !now && !screenOn) return;
+        if (now) must = true;
+        to.removeCallbacks(draw);
+        to.post(draw);
     }
 
-    Notification notice(boolean gpsOn) {
+    private void draw() {
+        synchronized (lock) {
+            if (thread == null) return;
+            boolean force = must;
+            must = false;
+            h.removeCallbacks(draw);
+            if (screenOn || force) {
+                place();
+                Note n = Rec.board.note(now(), Rec.goal == null ? null : Rec.goal.label, Rec.map(this), Rec.now());
+                if (clock.ask(n.key() + Rec.face(this), n.nav(), force, SystemClock.elapsedRealtime())) Rec.show(this, n);
+                if (screenOn) { // zonder nieuwe metingen moet er ook iets veranderen: "geen gps sinds", de duur, de sluitingstijd
+                    h.postDelayed(draw, n.kind < Note.PAUSE ? TICK_MOVING : TICK_WAIT);
+                    if (n.kind >= Note.PAUSE) Rec.look(this);
+                }
+            }
+        }
+    }
+
+    private Board.Now now() {
+        Board.Now n = new Board.Now();
         String active = Rec.activeId(this);
-        if (active == null) return Rec.waiting(this, gpsOn);
-        TrackWriter w = writer;
-        boolean pause = auto != null && auto.state == Auto.PAUZE;
-        return Rec.recording(this, pause ? auto.since : Long.parseLong(active), w == null ? 0 : w.distanceM(), gpsOn, pause);
+        n.day = day;
+        n.gpsOn = Rec.gpsOn(this);
+        n.startedAt = active == null ? 0 : Long.parseLong(active);
+        n.rest = Rec.rest(this);
+        n.pause = auto != null && auto.state == Auto.PAUZE;
+        n.canPause = auto != null && auto.canPause();
+        n.since = auto == null ? 0 : auto.since;
+        return n;
+    }
+
+    /** De allereerste, meteen bij het starten van de service. */
+    private Notification first() {
+        synchronized (lock) {
+            return Rec.build(this, Rec.board.note(now(), Rec.goal == null ? null : Rec.goal.label, false, Rec.now()));
+        }
+    }
+
+    /** In welk skigebied ben je? Alleen opnieuw zoeken na een kilometer. */
+    private void place() {
+        Location l = last;
+        double y = l != null ? l.getLatitude() : lat, x = l != null ? l.getLongitude() : lon;
+        if (x != x || Math.hypot(Terrain.x(x) - seenX, Terrain.y(y) - seenY) < 1000) return;
+        seenX = Terrain.x(x);
+        seenY = Terrain.y(y);
+        Terrain.Hit near = Rec.terrain(this).nearest(seenX, seenY);
+        Names.Name n = near.dist < 30_000 ? Rec.names(this).get(near.line) : null;
+        if (n != null) Rec.place(this, n.area);
+    }
+
+    /** Cijfers van vandaag uit het spoor dat er al is (na een herstart). Daarna telt elke meting mee. */
+    private void readDay(String active) {
+        synchronized (lock) {
+            TrackWriter w = writer;
+            if (thread == null || w == null || !active.equals(id)) return;
+            Day d = new Day(Rec.terrain(this), Rec.names(this));
+            try {
+                if (w.points() > 0) {
+                    w.sync();
+                    try (BufferedReader in = new BufferedReader(new FileReader(Rec.store(this).file(active)))) {
+                        for (String s; (s = in.readLine()) != null; ) d.line(s);
+                    }
+                }
+            } catch (IOException | RuntimeException e) {
+                Log.w(Rec.TAG, "cijfers", e);
+            }
+            day = d;
+        }
+        note(false);
+    }
+
+    /** Knop Pauze of Verder in de melding. */
+    void pause(boolean on) {
+        Handler to = h;
+        if (to == null) return;
+        nudge.acquire(2000); // niet weer in slaap vallen voordat onze thread eraan toe is
+        to.post(() -> {
+            synchronized (lock) {
+                if (thread == null) return;
+                if (!pending.isEmpty()) release();
+                long now = SystemClock.elapsedRealtime(), t = Rec.now();
+                step(() -> {
+                    if (on) auto.pauseNow(now, t);
+                    else auto.resumeNow(now, t);
+                });
+            }
+        });
     }
 
     // op Android 10 zijn deze drie verplicht
     @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
     @Override public void onProviderEnabled(String provider) {
-        notification(true);
+        note(true);
         Rec.changed();
     }
     @Override public void onProviderDisabled(String provider) {
-        notification(false);
+        note(true);
         Rec.changed();
     }
 
@@ -904,10 +1003,10 @@ public class RecorderService extends Service implements LocationListener, Sensor
         screenOnSince = on ? now : -1;
         screenOn = on;
         Handler to = h;
-        if (on && to != null) to.post(() -> {
-            lastNotify = SystemClock.elapsedRealtime();
-            notification(Rec.gpsOn(this));
-        });
+        clock.screen = on;
+        if (to == null) return;
+        to.removeCallbacks(draw);
+        if (on || Rec.secret(this)) note(true); // privé: al verbergen voordat het vergrendelscherm te zien is
     }
 
     synchronized long screenOnSeconds() {

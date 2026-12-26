@@ -15,7 +15,7 @@ const jdk = (process.env.JAVA_HOME || '/usr'), A = path.join(ROOT, 'android'), S
 execFileSync('node', [path.join(ROOT, 'tests/lib/week.mjs'), dir, ...(process.env.SOORT || '').split(' ')], { stdio: 'ignore' });
 const W = JSON.parse(fs.readFileSync(path.join(dir, 'waarheid.json'))), T = fs.readFileSync(path.join(dir, 'week.csv'), 'utf8').split('\n').filter(Boolean).map(l => l.split(',').map(Number));
 const find = p => fs.readdirSync(p, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? find(path.join(p, e.name)) : e.name.endsWith('.java') ? [path.join(p, e.name)] : []));
-execFileSync(path.join(jdk, 'bin/javac'), ['-encoding', 'UTF-8', '-d', path.join(dir, 'c'), ...['TrackStore', 'TrackWriter', 'BattLog', 'Assets', 'BatchGate', 'Baro', 'Auto', 'Way', 'Heading', 'Terrain', 'RecorderService'].map(n => path.join(S, n + '.java')), ...find(path.join(A, 'test/sim')), ...['FirnTest', 'AutoTest'].map(n => path.join(A, 'test', n + '.java'))]);
+execFileSync(path.join(jdk, 'bin/javac'), ['-encoding', 'UTF-8', '-d', path.join(dir, 'c'), ...['TrackStore', 'TrackWriter', 'BattLog', 'Assets', 'BatchGate', 'Baro', 'Auto', 'Way', 'Heading', 'Terrain', 'Names', 'Day', 'Area', 'Nav', 'Strip', 'Note', 'NoteClock', 'Board', 'RecorderService'].map(n => path.join(S, n + '.java')), ...find(path.join(A, 'test/sim')), ...['FirnTest', 'AutoTest'].map(n => path.join(A, 'test', n + '.java'))]);
 process.on('exit', () => { if (!process.env.WEEK) fs.rmSync(dir, { recursive: true, force: true }); });
 
 const at = t => { let a = 0, b = T.length - 1; while (a < b) { const m = (a + b + 1) >> 1; T[m][0] <= t ? (a = m) : (b = m - 1); } return a; };

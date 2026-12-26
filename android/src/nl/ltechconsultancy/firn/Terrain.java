@@ -102,20 +102,54 @@ final class Terrain {
         return out;
     }
 
+    interface Seg { void on(int line, float x1, float y1, float x2, float y2); }
+
+    /** Alle stukjes van deze soort in de buurt, elk één keer. */
+    void each(double x, double y, double r, int k, Seg to) {
+        java.util.BitSet seen = new java.util.BitSet(seg.size());
+        for (long u = c(x - r); u <= c(x + r); u++) for (long v = c(y - r); v <= c(y + r); v++) {
+            int[] a = grid.get(key(u, v));
+            if (a != null) for (int i : a) if (kind.get(of.get(i)) == k && !seen.get(i)) {
+                seen.set(i);
+                float[] q = seg.get(i);
+                to.on(of.get(i), q[0], q[1], q[2], q[3]);
+            }
+        }
+    }
+
+    /** De punten van één lijn. */
+    List<double[]> points(int line) {
+        List<double[]> out = new ArrayList<>();
+        for (int i = 0; i < seg.size(); i++) if (of.get(i) == line) {
+            float[] q = seg.get(i);
+            if (out.isEmpty()) out.add(new double[]{q[0], q[1]});
+            out.add(new double[]{q[2], q[3]});
+        }
+        return out;
+    }
+
     boolean near(double x, double y, double r, int k) {
         return !hits(x, y, r, k).isEmpty();
     }
 
     /** Afstand tot de dichtstbijzijnde lift of piste. Loopt alles langs: alleen af en toe gebruiken. */
-    double far(double x, double y) {
-        double best = 1e9;
+    double far(double x, double y) { return nearest(x, y).dist; }
+
+    /** Zelfde, met erbij welke lift of piste het is (line = -1: geen). */
+    Hit nearest(double x, double y) {
+        Hit h = new Hit();
+        h.line = -1;
+        h.dist = 1e9;
         for (int i = 0; i < seg.size(); i++) {
             if (kind.get(of.get(i)) == ROAD) continue;
             float[] q = seg.get(i);
             double f = along(q, x, y);
-            best = Math.min(best, Math.hypot(q[0] + (q[2] - q[0]) * f - x, q[1] + (q[3] - q[1]) * f - y));
+            double d = Math.hypot(q[0] + (q[2] - q[0]) * f - x, q[1] + (q[3] - q[1]) * f - y);
+            if (d >= h.dist) continue;
+            h.dist = d;
+            h.line = of.get(i);
         }
-        return best;
+        return h;
     }
 
     private static double along(float[] q, double x, double y) {

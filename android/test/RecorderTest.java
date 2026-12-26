@@ -239,7 +239,38 @@ public class RecorderTest {
         screen(true);
         run(1);
         FirnTest.eq(n + 1, Sim.notifications, "scherm aan: melding meteen bij");
-        FirnTest.ok(Sim.timers.size() <= 1, "geen tik, alleen het vangnet");
+        FirnTest.ok(Sim.timers.size() <= 2, "alleen het vangnet en, met het scherm aan, de melding: " + Sim.timers.size());
+        Sim.speed = true;
+        n = Sim.notifications;
+        run(60);
+        FirnTest.ok(Sim.notifications - n >= 10 && Sim.notifications - n <= 21, "scherm aan: hooguit elke 3 s een andere melding, " + (Sim.notifications - n));
+        FirnTest.eq(Note.REC, Rec.shown.kind, "opname in beeld");
+        FirnTest.ok(!Rec.shown.big.equals("–") && Rec.shown.stats.size() == 4, "snelheid en cijfers staan erin: " + Rec.shown.big);
+        Sim.noFixFrom = Sim.elapsed;
+        Sim.noFixTo = Sim.elapsed + 30_000;
+        run(20);
+        FirnTest.eq("–", Rec.shown.big, "geen gps: geen oude snelheid");
+        FirnTest.ok(Rec.shown.r2.startsWith("Geen gps sinds"), Rec.shown.r2);
+        run(15);
+        // navigeren gaat voor, en een afstand die stilvalt blijft niet staan
+        Rec.board.nav = Nav.parse("k=nav\nt=" + Rec.now() + "\nm=250\nico=links\nlead=Links naar\nname=Gerent");
+        s.note(false);
+        run(2);
+        FirnTest.eq("250 m", Rec.shown.big + " " + Rec.shown.unit, "navigatie gaat voor");
+        run(25);
+        FirnTest.eq(Note.SEEK, Rec.shown.kind, "geen nieuwe afstand: gps zoeken");
+        Rec.board.nav = null;
+        // privé: bij scherm uit meteen verbergen, en daarna weer stil
+        Rec.secret = true;
+        Rec.face = "dicht";
+        n = Sim.notifications;
+        screen(false);
+        run(300);
+        FirnTest.eq(n + 1, Sim.notifications, "privé: één keer bij scherm uit");
+        Rec.secret = false;
+        Rec.face = "";
+        screen(true);
+        run(1);
         // stoppen midden in het wisselen: daarna gebeurt er niets meer
         Sim.canBatch = true;
         app(false);

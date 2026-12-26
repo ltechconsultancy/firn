@@ -2,6 +2,7 @@ package nl.ltechconsultancy.firn;
 
 import android.Manifest;
 import android.app.AlarmManager;
+import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -19,7 +20,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.provider.Settings;
+import android.service.notification.StatusBarNotification;
 import android.util.Log;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
@@ -29,8 +35,9 @@ import java.util.Locale;
 /** Opnamestand en alles wat activity, service en receiver delen. */
 final class Rec {
     static final String TAG = "firn";
-    static final int NID_REC = 1, NID_BROKEN = 2, NID_DAY = 3;
-    private static final String CH_REC = "opname", CH_BROKEN = "onderbroken", CH_DAY = "dag";
+    static final int NID_REC = 1, NID_BROKEN = 2, NID_DAY = 3, NID_DEMO = 4;
+    /** Het oude kanaal "opname" stond op stil en klein; dat kan een app later niet meer verhogen. */
+    private static final String CH_OLD = "opname", CH_REC = "live", CH_BROKEN = "onderbroken", CH_DAY = "dag";
     private static final String KEY_ID = "active";
     /** Langer stil dan dit: dat was gisteren, niet meer in hetzelfde bestand doorgaan. */
     static final long STALE_MS = 8 * 3600 * 1000L;
@@ -62,10 +69,12 @@ final class Rec {
         boolean was = goal != null;
         goal = null;
         navigating = on;
+        if (!on) board.nav = null;
         RecorderService s = RecorderService.instance;
         if (s == null) return;
         s.visible(visible);
         if (was && !on) idle(c);
+        s.note(true);
     }
 
     /** null = gelukt, anders de reden (zoals bij start). Met de app in beeld. */
@@ -77,7 +86,7 @@ final class Rec {
         RecorderService s = RecorderService.instance;
         if (s != null) {
             s.visible(visible);
-            notificationManager(c).notify(NID_REC, activeId(c) == null ? waiting(c, true) : s.notice(true));
+            s.note(true);
             return null;
         }
         try {
@@ -96,6 +105,7 @@ final class Rec {
         if (goal != g) return;
         goal = null;
         navigating = false;
+        board.nav = null;
         idle(c);
         changed();
     }
@@ -105,7 +115,7 @@ final class Rec {
         MAIN.post(() -> {
             RecorderService s = RecorderService.instance;
             if (s == null || goal != null || activeId(c) != null) return;
-            if (auto(c)) notificationManager(c).notify(NID_REC, waiting(c, gpsOn(c)));
+            if (auto(c)) s.note(true);
             else s.shutdown();
         });
     }
@@ -146,6 +156,21 @@ final class Rec {
             }
         }
         return terrain;
+    }
+
+    private static Names names;
+
+    /** Hoe ze heten, regel voor regel bij terrain(). */
+    static synchronized Names names(Context c) {
+        if (names == null) {
+            try {
+                names = Names.read(c.getAssets().open("web/data/namen.txt"));
+            } catch (IOException | RuntimeException e) {
+                Log.w(TAG, "namen", e);
+                names = new Names();
+            }
+        }
+        return names;
     }
 
     private static SharedPreferences prefs(Context c) {
@@ -446,10 +471,23 @@ final class Rec {
     static NotificationManager notificationManager(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm.getNotificationChannel(CH_REC) == null) {
-            NotificationChannel ch = new NotificationChannel(CH_REC, "Opname", NotificationManager.IMPORTANCE_LOW);
+            NotificationChannel old = nm.getNotificationChannel(CH_OLD);
+            // DEFAULT: dan staat hij ook op het vergrendelscherm en in de statusbalk. Geluid en trillen staan uit, dus hij blijft stil.
+            NotificationChannel ch = new NotificationChannel(CH_REC, "Navigatie en opname", old != null && old.getImportance() == NotificationManager.IMPORTANCE_NONE
+                    ? NotificationManager.IMPORTANCE_NONE : NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setDescription("De doorlopende melding: afslagen, snelheid en open liften. Maakt geen geluid.");
+            ch.setSound(null, null);
+            ch.enableVibration(false);
             ch.setShowBadge(false);
             ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(ch);
+        }
+        if (nm.getNotificationChannel(CH_OLD) != null) {
+            try {
+                nm.deleteNotificationChannel(CH_OLD);
+            } catch (RuntimeException e) { // er hangt nog een lopende dienst aan: de volgende keer
+                Log.i(TAG, "oud kanaal: " + e);
+            }
         }
         if (nm.getNotificationChannel(CH_BROKEN) == null) {
             nm.createNotificationChannel(new NotificationChannel(CH_BROKEN, "Opname onderbroken",
@@ -472,25 +510,6 @@ final class Rec {
         return new java.text.SimpleDateFormat("H:mm", new Locale("nl", "NL")).format(new java.util.Date(t));
     }
 
-    /** Automatisch aan, nog niets aan het opnemen. */
-    static Notification waiting(Context c, boolean gpsOn) {
-        notificationManager(c);
-        long rest = rest(c);
-        Way.Goal g = goal;
-        Notification.Builder b = new Notification.Builder(c, CH_REC)
-                .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle(!gpsOn ? "Gps staat uit" : g != null ? "Navigatie staat klaar" : "Wacht op de piste")
-                .setContentText(g != null ? "Begin bij " + g.label + ". De opname start daar vanzelf."
-                        : !gpsOn ? "Automatisch opnemen kan zo niet beginnen"
-                        : rest > System.currentTimeMillis() ? "Klaar voor vandaag, morgen begint Firn weer vanzelf" : "Opnemen begint vanzelf bij de lift")
-                .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setCategory(Notification.CATEGORY_SERVICE)
-                .setContentIntent(open(c, 0, null));
-        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
-        return b.build();
-    }
-
     private static void dayNotice(Context c, long from, long to) {
         try {
             notificationManager(c).notify(NID_DAY, new Notification.Builder(c, CH_DAY)
@@ -504,30 +523,6 @@ final class Rec {
         } catch (RuntimeException e) {
             Log.w(TAG, "melding", e);
         }
-    }
-
-    static Notification recording(Context c, long startedAt, double distanceM, boolean gpsOn, boolean pause) {
-        notificationManager(c);
-        Notification.Builder b = new Notification.Builder(c, CH_REC)
-                .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle(pause ? "Pauze" : "Opname loopt")
-                .setContentText(!gpsOn ? "Gps staat uit" : pause ? "Gaat vanzelf verder als je vertrekt. " + km(distanceM) : "Afstand " + km(distanceM))
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setShowWhen(true)
-                .setWhen(startedAt)
-                .setUsesChronometer(true) // duur loopt vanzelf, zonder dat wij de melding bijwerken
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setCategory(Notification.CATEGORY_SERVICE)
-                .setContentIntent(open(c, 0, null))
-                // Stop opent de app (telefoon eerst ontgrendelen) en vraagt daar om bevestiging.
-                .addAction(new Notification.Action.Builder(null, "Stop", open(c, 1, MainActivity.EXTRA_STOP)).build());
-        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
-        return b.build();
-    }
-
-    static String km(double m) {
-        return String.format(new Locale("nl", "NL"), "%.1f km", m / 1000);
     }
 
     /** Na de updateknop: de app is door Android gesloten. Automatisch opnemen gaat pas weer door na een tik. */
@@ -560,6 +555,195 @@ final class Rec {
             Log.w(TAG, "melding", e);
         }
     }
+
+    // ------------------------------------------------------------------ de doorlopende melding
+
+    static final Board board = new Board();
+    private static boolean loaded;
+
+    /** Keuzes uit de app: stijl (zwart, lime, kaart), compact, privé, live. */
+    static Look style(Context c) { return Look.of(prefs(c).getString("noteStyle", "zwart")); }
+    static boolean wide(Context c) { return !prefs(c).getBoolean("noteSmall", false); }
+    static boolean secret(Context c) { return prefs(c).getBoolean("noteSecret", false); }
+    static boolean live(Context c) { return prefs(c).getBoolean("noteLive", false); }
+    static boolean map(Context c) { return style(c).map && wide(c); }
+
+    static void setNote(Context c, String key, String value) {
+        SharedPreferences.Editor e = prefs(c).edit();
+        switch (key) {
+            case "style": e.putString("noteStyle", Look.of(value).key); break;
+            case "small": e.putBoolean("noteSmall", value.equals("true")); break;
+            case "secret": e.putBoolean("noteSecret", value.equals("true")); break;
+            case "live": e.putBoolean("noteLive", value.equals("true")).remove("noteLiveNo"); break;
+            default: return;
+        }
+        e.commit();
+        note(true);
+        DemoService d = DemoService.instance;
+        if (d != null) MAIN.post(d::show);
+    }
+
+    /** Kan dit toestel Live Updates tonen (Android 16, en niet uitgezet)? */
+    static boolean liveOk(Context c) {
+        return Build.VERSION.SDK_INT >= 36 && notificationManager(c).canPostPromotedNotifications();
+    }
+
+    /** Geplaatst, maar de telefoon maakte er geen Live Update van: dan niet blijven proberen tot Android of de app vernieuwd is. */
+    static boolean liveNo(Context c) { return build().equals(prefs(c).getString("noteLiveNo", "")); }
+
+    /** De melding opnieuw bekijken. now: meteen, ook met het scherm uit. */
+    static void note(boolean now) {
+        RecorderService s = RecorderService.instance;
+        if (s != null) s.note(now);
+    }
+
+    static void noteNav(String text) {
+        board.nav = text == null || text.isEmpty() ? null : Nav.parse(text);
+        note(false);
+    }
+
+    /** Wat we van de skigebieden weten, bewaard: ook na een herstart zonder de app te openen. */
+    static synchronized void noteAreas(Context c, String text) {
+        prefs(c).edit().putString("areas", text).apply();
+        board.areas = Area.parse(text);
+        loaded = true;
+        note(true);
+    }
+
+    static synchronized void loadAreas(Context c) {
+        if (loaded) return;
+        loaded = true;
+        board.areas = Area.parse(prefs(c).getString("areas", ""));
+        board.place = prefs(c).getString("place", "");
+    }
+
+    static void place(Context c, String area) {
+        if (area.equals(board.place)) return;
+        board.place = area;
+        prefs(c).edit().putString("place", area).apply();
+    }
+
+    /** Scherm aan in een pauze of bij het wachten: hooguit eens per uur vanzelf nakijken, en alleen als de liften draaien. */
+    static void look(Context c) {
+        Area a = board.area(board.place);
+        long t = now();
+        if (visible || a == null || !a.stale(t) || Math.abs(t - looked) < 3600_000L) return;
+        looked = t;
+        Refresher.start(c, a.key, false);
+    }
+
+    private static long looked;
+
+    private static boolean locked(Context c) {
+        KeyguardManager k = c.getSystemService(KeyguardManager.class);
+        PowerManager p = c.getSystemService(PowerManager.class);
+        return k != null && k.isKeyguardLocked() || p != null && !p.isInteractive();
+    }
+
+    /** Hoe de melding er nu uitziet, los van wat erin staat: verandert dit, dan moet hij opnieuw. */
+    static String face(Context c) {
+        return style(c).key + wide(c) + (secret(c) && locked(c)) + live(c) + liveNo(c);
+    }
+
+    static NoteView.Taps taps(Context c) {
+        return new NoteView.Taps() {
+            @Override public PendingIntent open() { return Rec.open(c, 0, null); }
+            @Override public PendingIntent act(String act) { return NoteReceiver.intent(c, act); }
+        };
+    }
+
+    static Notification build(Context c, Note n) { return make(c, n).build(); }
+
+    private static Notification.Builder make(Context c, Note n) {
+        notificationManager(c);
+        loadAreas(c);
+        boolean secret = secret(c), live = n.nav() && live(c) && liveOk(c) && !liveNo(c);
+        Note hidden = secret ? Note.hidden(n) : null;
+        if (secret && locked(c)) return NoteView.builder(c, CH_REC, hidden, style(c), null, null, false, false, taps(c));
+        boolean map = n.strip != null;
+        Notification.Builder b = NoteView.builder(c, CH_REC, n, style(c), map ? terrain(c) : null, map ? names(c) : null, wide(c), live, taps(c));
+        if (secret) b.setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(build(c, hidden));
+        if (live) MAIN.postDelayed(() -> promoted(c), 1500);
+        return b;
+    }
+
+    static void show(Context c, Note n) {
+        try {
+            notificationManager(c).notify(NID_REC, build(c, n));
+        } catch (RuntimeException e) {
+            Log.w(TAG, "melding", e);
+        }
+    }
+
+    /** Heeft de telefoon er echt een Live Update van gemaakt? Zo niet, dan terug naar de eigen opmaak. */
+    private static void promoted(Context c) {
+        if (Build.VERSION.SDK_INT < 36 || !live(c) || liveNo(c)) return;
+        for (StatusBarNotification s : notificationManager(c).getActiveNotifications()) {
+            Notification n = s.getNotification();
+            if (s.getId() != NID_REC || !n.extras.getBoolean("android.requestPromotedOngoing") || (n.flags & Notification.FLAG_PROMOTED_ONGOING) != 0) continue;
+            prefs(c).edit().putString("noteLiveNo", build()).commit();
+            note(true);
+            changed();
+        }
+    }
+
+    /** De pagina voert uit wat er in de melding getikt is: stem en stoppen met navigeren. */
+    interface Acts { void act(String act); }
+    static volatile Acts acts;
+
+    /** Knop in de melding (NoteReceiver, main thread). */
+    static void act(Context c, String act) {
+        RecorderService s = RecorderService.instance;
+        Acts page = acts;
+        switch (act) {
+            case "say":
+                if (page != null) page.act(act);
+                break;
+            case "navstop":
+            case "stop":
+                Nav n = board.nav;
+                boolean done = act.equals("navstop") && n != null && n.get("k").equals("end"); // je bent er al: één tik is genoeg
+                if (!board.tap(act, now()) && !done) {
+                    note(true);
+                    MAIN.postDelayed(() -> note(true), Board.ARMED_MS + 100); // geen tweede tik: knop weer gewoon
+                    return;
+                }
+                if (act.equals("stop")) stop(c);
+                else {
+                    board.nav = null;
+                    if (page != null) page.act(act);
+                    // doet de pagina niets meer, dan stoppen we het zelf
+                    MAIN.postDelayed(() -> {
+                        if (navigating && board.nav == null) navigate(c, false);
+                    }, page == null ? 0 : 3000);
+                }
+                break;
+            case "pause":
+            case "resume":
+                if (s != null) s.pause(act.equals("pause"));
+                break;
+            case "again":
+                Refresher.start(c, board.place, true);
+                break;
+            default:
+        }
+        note(true);
+    }
+
+    /** Alles voor de Toestelcheck en de instellingen. */
+    static JSONObject noteJson(Context c) throws JSONException {
+        NotificationManager nm = notificationManager(c);
+        NotificationChannel ch = nm.getNotificationChannel(CH_REC);
+        Object lock = JSONObject.NULL;
+        try { // de keuze in Android zelf; niet elke telefoon laat hem lezen
+            lock = Settings.Secure.getInt(c.getContentResolver(), "lock_screen_show_notifications") != 0;
+        } catch (Settings.SettingNotFoundException | RuntimeException e) { /* onbekend */ }
+        return new JSONObject().put("style", style(c).key).put("small", !wide(c)).put("secret", secret(c)).put("live", live(c)).put("canLive", liveOk(c)).put("liveNo", liveNo(c))
+                .put("allowed", notifyOk(c)).put("channel", ch != null && ch.getImportance() != NotificationManager.IMPORTANCE_NONE).put("quiet", ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_MIN)
+                .put("channelLock", ch == null || ch.getLockscreenVisibility() != Notification.VISIBILITY_SECRET).put("lock", lock).put("demo", DemoService.instance != null);
+    }
+
+    static String noteChannel() { return CH_REC; }
 
     // ------------------------------------------------------------------ waakhond
 

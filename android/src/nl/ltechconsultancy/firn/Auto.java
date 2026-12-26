@@ -15,7 +15,7 @@ import java.util.TimeZone;
  */
 final class Auto {
     static final int WACHT = 0, OPNEMEN = 1, PAUZE = 2;
-    static final int START = 0, PAUSE = 1, RESUME = 2, STILL_HERE = 3, DONE = 4;
+    static final int START = 0, PAUSE = 1, RESUME = 2, STILL_HERE = 3, DONE = 4, MOVED = 5;
 
     static final class Event {
         int type;
@@ -92,6 +92,32 @@ final class Auto {
     }
 
     long rest() { return restUntil; }
+
+    /** Zo lang mag je na de tik op Pauze nog rustig verder lopen, de hut in. */
+    static final long WALK_IN = 3 * MIN;
+
+    boolean canPause() { return state == OPNEMEN && sensor && !navigating && goodT > 0; }
+
+    /** Knop Pauze: dezelfde pauze als vanzelf, dus ook vanzelf weer verder. false = kan nu niet. */
+    boolean pauseNow(long now, long t) {
+        if (!canPause()) return false;
+        pauseAt(t, gx, gy, now, t);
+        walkIn = now + WALK_IN;
+        tick(now, t);
+        return true;
+    }
+
+    /** Knop Verder. */
+    void resumeNow(long now, long t) {
+        if (state == PAUZE) resume(t);
+        tick(now, t);
+    }
+
+    /** De plek van de pauze schoof mee met iemand die de hut in liep; de service heeft het stukje ertussen al ingevuld. */
+    void anchored() {
+        pauseLat = Terrain.lat(py);
+        pauseLon = Terrain.lon(px);
+    }
 
     static long nextMorning(long t) {
         int m = minute(t);
@@ -369,18 +395,23 @@ final class Auto {
         if (x != x) return;
         long need = !enabled || navigating || onLift(x, y) ? STILL_LONG : STILL;
         if (blind ? now - goodAt < Math.max(10, need) * MIN : !still(need, t)) return;
+        pauseAt(blind ? goodT : t - need * MIN, blind ? gx : meanX, blind ? gy : meanY, now, t);
+        pausing(now, t);
+    }
+
+    private void pauseAt(long from, double x, double y, long now, long t) {
         state = PAUZE;
-        since = blind ? goodT : t - need * MIN;
-        px = blind ? gx : meanX;
-        py = blind ? gy : meanY;
+        since = from;
+        px = x;
+        py = y;
         pauseLat = Terrain.lat(py);
         pauseLon = Terrain.lon(px);
         gps = false;
         fails = 0;
+        walkIn = 0;
         holdUntil = now;
         nextCheck = now + interval(t);
         emit(PAUSE, since, 0);
-        pausing(now, t);
     }
 
     /** Een stilstaande lift is geen pauze. Vlak bij het dal- of bergstation wel: daar staan ook de hutten. */
@@ -394,7 +425,7 @@ final class Auto {
     // ------------------------------------------------------------------ pauze
 
     private double px, py;
-    private long holdUntil, firstGood;
+    private long holdUntil, firstGood, walkIn;
     private int away;
     private boolean byMotion, creeping; // creeping: een klein stukje weg, nog even aanzien
 
@@ -423,6 +454,15 @@ final class Auto {
 
     private void pauseFix(double x, double y, double v, double acc, long now, long t) {
         double d = Math.hypot(x - px, y - py);
+        if (now < walkIn && d < LEAVE && !(v >= 2.5)) { // net zelf op Pauze getikt en nog aan het lopen
+            if (acc <= 25 && d > 25) {
+                px = x;
+                py = y;
+                emit(MOVED, 0, t);
+            }
+            away = 0;
+            return;
+        }
         boolean gone = acc <= 35 && (d > 35 + acc || v >= 2 && d > 15);
         away = gone ? away + 1 : 0;
         creeping = acc <= 20 && d > 12;

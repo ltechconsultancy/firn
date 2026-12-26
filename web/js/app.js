@@ -5,10 +5,11 @@ import { loadBase, refreshStatus, applyStatus } from './data.js';
 import * as Map_ from './map.js';
 import * as kaart from './kaart.js';
 import * as update from './update.js';
+import * as melding from './melding.js';
 import { R, pull, tick } from './rec.js';
 
-const LAZY = { opnemen: () => import('./opnemen.js'), dagen: () => import('./dagen.js'), dag: () => import('./dagen.js'), terug: () => import('./terugkijk.js'), deel: () => import('./delen.js'), sneeuw: () => import('./sneeuw.js'), toestel: () => import('./toestel.js'), info: () => import('./info.js') };
-const TAB = { kaart: 'kaart', opnemen: 'opnemen', toestel: 'opnemen', dagen: 'dagen', dag: 'dagen', terug: 'dagen', deel: 'dagen', sneeuw: 'sneeuw', info: 'kaart' };
+const LAZY = { opnemen: () => import('./opnemen.js'), dagen: () => import('./dagen.js'), dag: () => import('./dagen.js'), terug: () => import('./terugkijk.js'), deel: () => import('./delen.js'), sneeuw: () => import('./sneeuw.js'), toestel: () => import('./toestel.js'), melding: () => import('./meldkeuze.js'), info: () => import('./info.js') };
+const TAB = { kaart: 'kaart', opnemen: 'opnemen', toestel: 'opnemen', melding: 'kaart', dagen: 'dagen', dag: 'dagen', terug: 'dagen', deel: 'dagen', sneeuw: 'sneeuw', info: 'kaart' };
 let page = kaart, clean = null, name = 'kaart', turn = 0, map;
 const view = $('#view');
 
@@ -37,7 +38,7 @@ export function closeModal() { const m = $('#modal'), was = !m.hidden; m.hidden 
 
 async function route() {
   let [n, arg, arg2] = location.hash.slice(1).split('/');
-  if (!TAB[n] || !native.has() && ['opnemen', 'dagen', 'dag', 'terug', 'deel'].includes(n)) n = 'kaart';
+  if (!TAB[n] || !native.has() && ['opnemen', 'dagen', 'dag', 'terug', 'deel', 'melding'].includes(n)) n = 'kaart';
   const my = ++turn, P = n === 'kaart' ? kaart : await LAZY[n]();
   if (my !== turn) return;
   clean?.(); clean = null;
@@ -64,7 +65,7 @@ window.onFirnBack = () => {
   if (closeModal()) return true;
   if (name === 'kaart') return kaart.back();
   if (page.back) { page.back(); return true; }
-  go({ dag: 'dagen', toestel: native.has() ? 'opnemen' : 'info' }[name] || 'kaart');
+  go({ dag: 'dagen', toestel: native.has() ? 'opnemen' : 'info', melding: 'info' }[name] || 'kaart');
   return true;
 };
 window.onFirnEvent = e => { pull(); nav(); page.refresh?.(); if (name === 'kaart') kaart.live(); update.sync(); dispatchEvent(new CustomEvent('firn.android', { detail: e?.type })); };
@@ -77,10 +78,11 @@ async function status() {
   asked = Date.now();
   const got = refreshStatus(); if (name === 'kaart') kaart.draw(); // de knop zegt dat er opgehaald wordt
   if (await got && map) Map_.updateStatus(map); shown();
+  melding.weather();
 }
 /** Na de verversknop (live.refresh) de nieuwe stand op de kaart zetten. */
 addEventListener('firn.live', () => { if (applyStatus() && map) Map_.updateStatus(map); shown(); });
-function shown() { if (name === 'kaart') { kaart.draw(); kaart.refreshItem(); kaart.navStatus(); } else if (name === 'sneeuw') page.refresh?.(); }
+function shown() { melding.areas(); if (name === 'kaart') { kaart.draw(); kaart.refreshItem(); kaart.navStatus(); } else if (name === 'sneeuw') page.refresh?.(); }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   pull(); nav(); page.refresh?.();
@@ -98,7 +100,7 @@ await loadBase();
 map = Map_.createMap($('#map'), { camera: store.get('cam'), padding: 12 });
 kaart.init(map);
 route();
-map.once('load', () => { performance.mark('firn-kaart'); window.firnReady = true; status(); });
+map.once('load', () => { performance.mark('firn-kaart'); window.firnReady = true; melding.areas(); status(); });
 setInterval(status, 10 * 60e3); // geen every(): tijdens navigatie loopt dit door met het scherm uit
 every(60e3, () => { if (applyStatus()) Map_.updateStatus(map); if (name === 'kaart') kaart.minute(); }); // om 17:00 of om middernacht klopt de status ineens niet meer
 export const _map = () => map;

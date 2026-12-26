@@ -4,16 +4,17 @@
 set -eu
 cd "$(dirname "$0")"
 
-VERSION_NAME="0.3.4"
-VERSION_CODE="8"
+VERSION_NAME="0.3.5"
+VERSION_CODE="9"
 MIN_SDK=29
 TARGET_SDK=35
+COMPILE_SDK=36   # voor Live Updates; de regels van Android 15 (TARGET_SDK) blijven gelden
 
 : "${ANDROID_HOME:=$HOME/android-sdk}"
 : "${JAVA_HOME:=$HOME/jdk-17}"
-BT="$ANDROID_HOME/build-tools/35.0.0"
+BT="$ANDROID_HOME/build-tools/36.0.0"
 export PATH="$JAVA_HOME/bin:$PATH"
-PLATFORM="$ANDROID_HOME/platforms/android-$TARGET_SDK/android.jar"
+PLATFORM="$ANDROID_HOME/platforms/android-$COMPILE_SDK/android.jar"
 KEYSTORE="${KEYSTORE:-signing/firn.p12}"
 KS_PASS="${KS_PASS:?zet KS_PASS, zie README.md}"
 WEB="${WEB:-../web}"

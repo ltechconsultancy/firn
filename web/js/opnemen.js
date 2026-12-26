@@ -6,6 +6,7 @@ import { go, modal, closeModal, nav } from './app.js';
 import { hm } from './live.js';
 import { bare } from './names.js';
 import * as K from './klap.js';
+import { link } from './meldkeuze.js';
 
 let el, alt = null, starting = 0;
 export function show(root) {
@@ -59,7 +60,7 @@ function draw() {
     ${todo.length ? `<section class="card"><h2>Eerst regelen</h2>${todo.map(([t, x, w, b]) => `<div class="check"><div class="g"><b>${t}</b><p class="small">${x}</p></div><button class="btn pri" data-act="settings" data-w="${w}">${b}</button></div>`).join('')}</section>`
     : `<section class="card"><div class="row"><span class="tag ok">${I.check}Klaar</span><p class="g">Locatie, meldingen en batterij staan goed.</p></div></section>`}
     ${K.fold('op-camera', 'Voor de Insta360 X3', `<p>${s.auto?.on ? '' : 'Start de opname vóór de eerste lift. '}Verbind de camera 's ochtends één keer met de telefoon, dan loopt de cameraklok gelijk.</p>`)}
-    <button class="btn choice" data-act="toestel"><span>Toestelcheck<span class="small">Wat kan deze telefoon?</span></span>${I.next}</button>
+    ${link()}<button class="btn choice" data-act="toestel"><span>Toestelcheck<span class="small">Wat kan deze telefoon?</span></span>${I.next}</button>
   </div>`;
 }
 const q = a => (a == null ? 0 : a <= 6 ? 4 : a <= 12 ? 3 : a <= 25 ? 2 : 1);
@@ -125,6 +126,6 @@ export const acts = {
     if (id && native.listTracks().some(t => t.id === id)) go('dag/' + id); else draw();
   },
   settings(b) { native.openSettings(b.dataset.w); },
-  toestel: () => go('toestel'),
+  toestel: () => go('toestel'), melding: () => go('melding'),
 };
 export const refresh = () => { if (el) { if (mode === 'uit' || kind(native.state()) !== mode) draw(); else upd(); } };

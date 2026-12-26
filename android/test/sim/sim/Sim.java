@@ -19,7 +19,7 @@ public class Sim {
 
     // ---- het toestel
     public static long UTC = 1766650000000L;
-    public static boolean canBatch, otherApp, sameTime, deadAsleep, lossyAsleep, noFlush;
+    public static boolean canBatch, otherApp, sameTime, deadAsleep, lossyAsleep, noFlush, speed;
     public static long flushEvery = 7000, switchGap;
     public static long noFixFrom = -1, noFixTo = -1; public static float acc = 4;
     static LocationListener gps; static long delay, chipFrom, flushAt; static boolean batching;
@@ -32,7 +32,7 @@ public class Sim {
 
     public static void reset() {
         elapsed = 1_000_000; uptime = 500_000; timers.clear(); log.clear(); errors = notifications = wakeups = deliveries = 0;
-        screenOn = baro = noAlarm = sensorBatch = canBatch = otherApp = sameTime = deadAsleep = lossyAsleep = noFlush = false;
+        screenOn = baro = noAlarm = sensorBatch = canBatch = otherApp = sameTime = deadAsleep = lossyAsleep = noFlush = speed = false;
         flushEvery = 7000; switchGap = 0; noFixFrom = noFixTo = -1; acc = 4; gps = null; delay = 0; chipFrom = 0; batching = false; chip.clear(); system = 0;
         times.clear(); seen = 0; fixes = 0; wake = null; receiver = null; alarms.clear(); locks.clear(); triggers.clear(); rough = null; asked = motion = quick = false; world = null; UTC = 1766650000000L; gpsMs = 0; firstFixAt = 0; offSince = -NEVER; walked = 0; sensorL = null; fifo.clear();
     }
@@ -112,7 +112,7 @@ public class Sim {
         fixes++;
         if (gps == null || elapsed < chipFrom) return;
         if (lossyAsleep && batching && !awake() && elapsed / 1000 % 5 != 0) return;
-        Location l = new Location(UTC + elapsed, 47.2 + fixes * 7e-5, 11.8, acc);
+        Location l = speed ? new Location(UTC + elapsed, 47.2 + fixes * 7e-5, 11.8, 2000 - fixes % 400, 7.8f + fixes % 9, acc) : new Location(UTC + elapsed, 47.2 + fixes * 7e-5, 11.8, acc);
         times.add(elapsed);
         if (batching) chip.add(l); else send(Collections.singletonList(l));
     }

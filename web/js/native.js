@@ -32,6 +32,18 @@ export const say = text => J(() => N().say(String(text)), { ok: false, reason: '
 /** Zoals navigator.vibrate: 200 of [aan, uit, aan]. */
 export const vibrate = p => J(() => N().vibrate(JSON.stringify(p)), { ok: false });
 
+// De doorlopende melding (melding.js, meldkeuze.js). Android tekent hem, ook met de app dicht.
+export const canNote = () => has() && !!N().noteAreas;
+export const note = text => J(() => N().note(text), { ok: false });
+export const noteRoute = text => J(() => N().noteRoute(text), { ok: false });
+export const noteAreas = text => J(() => N().noteAreas(text), { ok: false });
+/** { style, small, secret, live, canLive, liveNo, allowed, channel, quiet, channelLock, lock, demo } */
+export const noteState = () => (has() && N().noteState ? J(() => N().noteState(), {}) : {});
+export const setNote = (k, v) => J(() => N().setNote(k, String(v)), { ok: false });
+export const noteDemo = on => J(() => N().noteDemo(!!on), { ok: false, reason: 'service' });
+/** Alleen in ververs.html. */
+export const noteDone = text => { try { N().done(text); } catch { /* gewone browser */ } };
+
 // Pagina van een skigebied ophalen (lijst van toegestane adressen staat in Bron.java). Geeft de tekst van de pagina; mislukt = fout.
 const waiting = {};
 export const canPage = () => has() && !!N().page;

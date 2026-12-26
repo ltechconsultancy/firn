@@ -7,6 +7,7 @@ Geen Gradle, geen libraries. minSdk 29, targetSdk 35.
 
 ```sh
 ./test.sh     # JVM-tests: spoorbestand, batterijlog, MIME, en de echte RecorderService op een nep-Android (F1, F2, F3)
+sh test/beeld.sh /tmp/beeld   # de melding als plaatje, getekend door layoutlib (haalt eenmalig 480 MB naar FIRN_LL)
 ./build.sh    # -> dist/firn-v0.1.1.apk
 ```
 
@@ -30,6 +31,9 @@ Geen Gradle, geen libraries. minSdk 29, targetSdk 35.
 | `Speak` | Nederlandse stem (muziek even zachter) en trillen, voor navigeren |
 | `BatchGate`, `Baro` | Mag de gps-chip opsparen? En luchtdruk bij de goede seconde. Pure Java, getest op de JVM |
 | `Rec` | Opnamestand, start/stop, meldingen, waakhond, batterijlog |
+| `Note`, `Board`, `Day`, `Area`, `Nav`, `Strip`, `NoteClock`, `Names`, `Look` | Wat er in de melding staat, hoe vaak en in welke kleuren. Pure Java |
+| `NoteView`, `NoteArt` | Tekent de melding (`res/layout/note_*.xml`) |
+| `NoteReceiver`, `Refresher`, `DemoService` | Knoppen in de melding, verversen zonder de app, Voorbeeld tonen |
 | `ResumeReceiver` | Na herstart of als Android de service stopte: melding "Opname onderbroken" |
 | `TrackStore`, `TrackWriter`, `BattLog`, `Assets` | Pure Java, getest op de JVM |
 | `DeviceCheck` | `device()` en `deviceTest(on)` |
@@ -75,7 +79,7 @@ geen locatie "altijd" nodig).
 **Navigeren** (`navigate(true)`): elke meting gaat naar `window.onFirnFix`, de WebView loopt door met het scherm uit en er
 wordt niet gebundeld.
 
-**Stoppen.** De knop Stop in de melding opent de app (eerst ontgrendelen) en vraagt om bevestiging.
+**Stoppen.** In de melding twee keer tikken binnen 6 seconden, ook op het vergrendelscherm. In de app blijft de vraag.
 
 **Zonder opname en zonder Automatisch** draait er niets: geen service, wakelock, alarm of netwerk.
 
@@ -101,6 +105,7 @@ levert zonder de toestemming "lichamelijke activiteit" niets; die vraagt de app 
 2. App-info > Batterij: **Geen beperkingen**.
 3. Recente apps: **slotje** op Firn. Zonder slotje kan wegvegen de app helemaal stoppen.
 4. Nooit "Gedwongen stoppen" tijdens een skidag.
+5. Toestelcheck > Melding > Instellingen: **Op vergrendelscherm tonen** aan, en de vorm op uitgebreid als die keuze er is.
 
 Sideloaden: waarschuwt Play Protect, kies "toch installeren".
 
@@ -129,14 +134,14 @@ Er is geen emulator: alles hieronder is **alleen op de telefoon** te testen. Bui
 3. **Terugknop/veeg:** sluit eerst een paneel, daarna pas de app.
 4. **Toestelcheck:** versnellingsmeter, gyroscoop, kompas en gps geven waarden; barometer "niet aanwezig".
    Ga terug: het gps-icoon in de statusbalk verdwijnt.
-5. **Opname starten:** vraagt exacte locatie en meldingen. Binnen 1 s loopt de opname. Melding toont duur
-   en afstand.
+5. **Opname starten:** vraagt exacte locatie en meldingen. Binnen 1 s loopt de opname. Melding toont snelheid,
+   cijfers en duur.
 6. **Scherm uit, 20 minuten lopen met de telefoon in je zak.** Daarna: live scherm binnen 2 s actueel,
    langste gat <= 5 s, punten bijna gelijk aan verwacht (>= 99 %).
    **Kijk in de Toestelcheck bij "Manier van opnemen"** en noteer wat er staat: gebundeld met een percentage, of
    gewoon met een reden. Beide zijn goed. Sluit andere apps die gps gebruiken, anders blijft het gewoon.
-7. **Stop in de melding** op het vergrendelscherm: eerst ontgrendelen, dan vraagt de app of je wilt stoppen.
-   "Doorgaan" laat de opname lopen.
+7. **Stoppen in de melding** op het vergrendelscherm: na één tik staat er "Nog een tik". Wacht 6 s: de knop is weer gewoon
+   en de opname loopt. Twee tikken achter elkaar: gestopt, de dag staat bij Dagen.
 8. **Onderbreken:** tijdens een opname de app wegvegen uit Recente (met en zonder slotje). Loopt de
    melding door? Zo niet: openen, de opname gaat in hetzelfde spoor verder.
 9. **Herstart** tijdens een opname: melding "Opname onderbroken"; tikken gaat door in hetzelfde spoor.
@@ -178,6 +183,22 @@ D9. **Drie afdalingen naar Insta360:** drie losse GPX-bestanden tegelijk. Neemt 
 23. **Herstart** met Automatisch aan: melding "Automatisch opnemen staat stil". Tikken zet hem weer aan.
 24. **Door het dal rijden, wandelen in het dorp:** er mag geen dag bijkomen.
 25. **Navigeren met het scherm uit:** aanwijzingen klinken door, muziek gaat alleen even zachter.
+
+### Melding (0.3.5, eerst thuis)
+M1. **Voorbeeld tonen** (Toestelcheck of i-knop > Melding), in Zwart, Lime en Kaart. Balk open: klopt het met beelden 150 tot 161? Is het hele vlak
+    gekleurd of alleen ons blok? Wordt er onderaan niets afgesneden? Ingeklapt en uitgeklapt.
+M2. Zelfde op het **vergrendelscherm**, ook met het scherm uit en weer aan. Staat hij er niet: Instellingen, Op vergrendelscherm tonen.
+    Klapt HyperOS hem daar uit, of moet je eraan trekken?
+M3. Letters van de telefoon op grootst: niets afgesneden, knoppen heel.
+M4. **Wisselen** van stijl terwijl een opname loopt: de melding verandert meteen. Compact en Privé ook. Privé: op slot alleen "Opname loopt",
+    na ontgrendelen weer alles.
+M5. **Stil:** geen geluid, trilling of geflikker bij het bijwerken. Kijk een minuut mee tijdens navigeren.
+M6. **Navigeren op slot:** afstand telt af, pijl of lift klopt, Stem uit en Stop (twee tikken) werken zonder te ontgrendelen.
+M7. **Pauze** in de melding, naar binnen lopen: blijft pauze. Vertrekken: gaat vanzelf verder.
+M8. **Ververs** op slot, met de app weggeveegd uit beeld: "Even kijken...", daarna een nieuwe tijd of "Net al nagekeken, weer vanaf ...".
+M9. **Android 16:** staat er bij Melding "Live in de statusbalk"? Zet hem aan en navigeer: komt de afstand naast de klok? Zo niet, dan zegt Firn dat
+    en zie je weer je eigen stijl.
+M10. Hele dag: batterij per uur in de Toestelcheck niet hoger dan bij 0.3.4.
 
 ## Updateknop
 

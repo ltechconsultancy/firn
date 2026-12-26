@@ -359,3 +359,10 @@ ol.how li::before { content: counter(n); flex: none; width: 28px; height: 28px; 
 body.upd-nieuw button.btn[data-act="info"] { position: relative; }
 body.upd-nieuw button.btn[data-act="info"]::after { content: ""; position: absolute; top: -7px; right: -7px; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); border: 3px solid var(--ink); box-shadow: 0 0 0 2px var(--paper); }
 .schoon #updmelding { display: none; }
+
+/* scherm Melding (meldkeuze.js) */
+.stijl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 var(--sh) 12px 0; }
+.stijl button { min-width: 0; padding: 8px 8px 10px; border: 2.5px solid var(--ink); background: var(--paper); color: var(--ink); font: 700 16px/1.2 var(--head); display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.stijl button > svg { width: 100%; height: auto; display: block; font-family: var(--head); } .stijl button span { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 22px; } .stijl button span svg { width: 18px; height: 18px; flex: none; }
+.stijl [aria-pressed=true] { background: var(--accent); color: #0A0A0A; }
+.twee { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px var(--sh) 4px 0; } .twee .btn { min-width: 0; padding-left: 8px; padding-right: 8px; font-size: 16px; }

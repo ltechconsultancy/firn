@@ -43,7 +43,7 @@ export const darkMap = map => (map?.firnTheme ? map.firnTheme === 'dark' : isDar
 const DEMB = [11.58, 47.01, 12.22, 47.43];
 const Z = (...s) => ['interpolate', ['linear'], ['zoom'], ...s];
 
-let extra = { lijnen: null, sporen: null }; // alleen gevuld als de laag aan staat
+let extra = { lijnen: null, sporen: null, bus: null }; // alleen gevuld als de laag aan staat
 function style(theme, plain, look) {
   const dark = theme === 'dark', O = look || {}, isSat = theme === 'sat', big = theme === 'contrast' ? 1.3 : 1, grade = O.colors === 'steil', noStatus = O.status === false;
   const c = pal(theme, look), src = f => ({ type: 'geojson', data: abs(`data/${f}.geojson`), tolerance: .5 });
@@ -65,6 +65,12 @@ function style(theme, plain, look) {
     { id: 'road0', type: 'line', source: 'road', minzoom: 11.5, filter: ['<', ['get', 'k'], 3], paint: { 'line-color': dark ? '#0E1216' : '#A8B2BB', 'line-width': Z(11, 2, 15, 8) } },
     { id: 'road', type: 'line', source: 'road', filter: ['any', ['<', ['get', 'k'], 3], ['>=', ['zoom'], 13]], paint: { 'line-color': ['match', ['get', 'k'], 1, c.road1, c.road], 'line-width': ['interpolate', ['linear'], ['zoom'], 9, ['match', ['get', 'k'], 1, 1.2, .3], 15, ['match', ['get', 'k'], 3, 2.5, 5.5]] } },
     { id: 'rail', type: 'line', source: 'rail', minzoom: 11, paint: { 'line-color': c.rail, 'line-width': 1.4, 'line-dasharray': [4, 2] } },
+    // bus en trein: een holle lijn (gekleurde rand, licht midden), zo lijkt hij niet op een piste, lift of route. Lijnen op dezelfde weg liggen naast elkaar.
+    ...(O.bus && !plain ? [
+      { id: 'bus0', type: 'line', source: 'bus', minzoom: 11, filter: ['==', ['get', 's'], 0], layout: cap, paint: { 'line-color': ['get', dark || isSat ? 'd' : 'c'], 'line-width': Z(11, 1.4, 13, 4, 16, 7.5), 'line-offset': ['interpolate', ['linear'], ['zoom'], 12, 0, 13.5, ['*', 2.6, ['get', 'o']], 16, ['*', 5, ['get', 'o']]] } },
+      { id: 'bus1', type: 'line', source: 'bus', minzoom: 12.4, filter: ['==', ['get', 's'], 0], layout: cap, paint: { 'line-color': dark ? '#0E1216' : '#FFFFFF', 'line-width': Z(12.4, .5, 13, 1.4, 16, 3), 'line-offset': ['interpolate', ['linear'], ['zoom'], 12, 0, 13.5, ['*', 2.6, ['get', 'o']], 16, ['*', 5, ['get', 'o']]] } },
+      { id: 'trein0', type: 'line', source: 'bus', minzoom: 11, filter: ['==', ['get', 's'], 1], paint: { 'line-color': dark || isSat ? '#D7CCC8' : '#4E342E', 'line-width': Z(11, 1.4, 13, 3.4, 16, 6) } },
+      { id: 'trein1', type: 'line', source: 'bus', minzoom: 12, filter: ['==', ['get', 's'], 1], paint: { 'line-color': dark ? '#0E1216' : '#FFFFFF', 'line-width': Z(12, .8, 13, 1.7, 16, 3.4), 'line-dasharray': [4, 4] } }] : []),
     { id: 'edge', type: 'fill', source: 'edge', paint: { 'fill-color': c.bg, 'fill-opacity': .3, 'fill-antialias': false } },
     { id: 'poly', type: 'fill', source: 'vlak', minzoom: 11.5, paint: { 'fill-color': col, 'fill-opacity': .16 * fade, 'fill-antialias': false } },
     ...(O.steep ? [{ id: 'steil', type: 'raster', source: 'steil', paint: { 'raster-opacity': dark ? .62 : .58, 'raster-resampling': 'linear', 'raster-fade-duration': 0 } }] : []),
@@ -97,6 +103,10 @@ function style(theme, plain, look) {
     { id: 'arrow', type: 'symbol', source: 'numbs', filter: open, minzoom: 14.2, layout: {  'symbol-placement': 'line', 'symbol-spacing': 90, 'icon-image': 'arrow', 'icon-size': .8, 'icon-allow-overlap': true, 'icon-ignore-placement': true }, paint: { 'icon-opacity': .9 } },
     { id: 'peak', type: 'symbol', source: 'poi', filter: ['==', ['get', 'k'], 'peak'], minzoom: 11.6, layout: { 'icon-image': 'peak', 'text-font': FONT, 'text-field': ['concat', ['get', 'n'], '\n', ['to-string', ['get', 'e']], ' m'], 'text-size': 11.5, 'text-anchor': 'top', 'text-offset': [0, .5], 'text-max-width': 8, 'symbol-sort-key': ['-', 0, ['get', 'e']], 'text-padding': 8 }, paint: { ...halo, 'text-color': c.dim } },
     { id: 'wc', type: 'symbol', source: 'poi', filter: ['in', ['get', 'k'], ['literal', ['wc', 'sos']]], minzoom: 13.6, layout: { 'icon-image': ['get', 'k'], 'icon-padding': 1 } },
+    ...(O.bus ? [
+      { id: 'halted', type: 'circle', source: 'halte', minzoom: 12.2, maxzoom: 13.4, paint: { 'circle-radius': 3.2, 'circle-color': dark ? '#0E1216' : '#FFFFFF', 'circle-stroke-width': 1.6, 'circle-stroke-color': dark || isSat ? '#F4F7FA' : '#0A0A0A' } },
+      { id: 'halte', type: 'symbol', source: 'halte', minzoom: 13.4, filter: ['!', ['get', 'mij']], layout: { 'icon-image': ['get', 'i'], 'icon-allow-overlap': true, 'text-font': FONT, 'text-field': ['step', ['zoom'], '', 14, ['get', 'n']], 'text-size': 12, 'text-anchor': 'left', 'text-offset': [1, 0], 'text-justify': 'left', 'text-max-width': 9, 'text-optional': true, 'icon-padding': 1, 'symbol-sort-key': ['get', 'r'] }, paint: halo },
+      { id: 'haltem', type: 'symbol', source: 'halte', minzoom: 11.4, filter: ['get', 'mij'], layout: { 'icon-image': 'halte-m', 'icon-allow-overlap': true, 'text-font': FONT, 'text-field': ['step', ['zoom'], '', 13, ['get', 'n']], 'text-size': 13, 'text-anchor': 'left', 'text-offset': [1.2, 0], 'text-justify': 'left', 'text-max-width': 9, 'text-optional': true }, paint: halo }] : []),
     { id: 'food', type: 'symbol', source: 'poi', filter: ['==', ['get', 'k'], 'food'], minzoom: 13, layout: { 'icon-image': 'food', 'text-font': FONT, 'text-field': ['step', ['zoom'], '', 13.6, ['get', 'n']], 'text-size': 12, 'text-anchor': 'left', 'text-offset': [1, 0], 'text-justify': 'left', 'text-max-width': 9, 'text-optional': true, 'icon-padding': 3 }, paint: halo },
     { id: 'place', type: 'symbol', source: 'poi', filter: ['all', ['==', ['get', 'k'], 'place'], ['any', ['==', ['get', 's'], 1], ['all', ['==', ['get', 's'], 2], ['>=', ['zoom'], 11]], ['>=', ['zoom'], 14]]], layout: { 'text-font': FONT, 'text-field': ['get', 'n'], 'text-size': ['interpolate', ['linear'], ['zoom'], 10, ['match', ['get', 's'], 1, 13, 11.5], 14, ['match', ['get', 's'], 1, 17, 2, 14.5, 12]], 'symbol-sort-key': ['get', 's'], 'text-max-width': 8, 'text-padding': 4 }, paint: { ...halo, 'text-halo-width': 2 } },
     { id: 'liftn', type: 'symbol', source: 'liftl', minzoom: 12.4, filter: ['all', BAND, ['has', 'n']], layout: { 'symbol-placement': 'line-center', 'text-font': FONT, 'text-field': ['get', 'n'], 'text-size': Z(12, 11, 15, 14), 'text-offset': [0, -.9], 'text-max-angle': 40, 'text-padding': 3, 'symbol-sort-key': ['-', 0, ['get', 'len']] }, paint: { ...halo, 'text-halo-width': 2.2 } },
@@ -120,6 +130,7 @@ function style(theme, plain, look) {
       ...Object.fromEntries(['wood', 'glacier', 'town', 'water', 'river', 'road', 'rail'].map(k => [k, src('base_' + k)])), poi: src('poi'),
       vlak: { type: 'geojson', data: areasOf(), tolerance: .3 },
       lanes: { type: 'geojson', data: laneData(grade), tolerance: .3 }, liftl: { type: 'geojson', data: lines(D.lanes.lift), tolerance: .3 }, bridge: { type: 'geojson', data: grade ? fc([]) : lines(D.lanes.bridge), tolerance: .2 }, numbs: { type: 'geojson', data: lines(D.lanes.num), tolerance: .5 },
+      ...(O.bus && !plain ? { bus: { type: 'geojson', data: extra.bus?.l || fc([]), tolerance: .3 }, halte: { type: 'geojson', data: extra.bus?.h || fc([]) } } : {}),
       edge: { type: 'geojson', data: edge() }, ends: { type: 'geojson', data: ends() }, areas: { type: 'geojson', data: areas() },
     },
     sky: { 'sky-color': c.sky, 'horizon-color': c.fog, 'fog-color': c.fog, 'fog-ground-blend': .75, 'horizon-fog-blend': .8, 'sky-horizon-blend': .7 },
@@ -164,6 +175,9 @@ function icons(map) {
   add('peak', 12, 11, g => { g.fillStyle = c.halo; g.beginPath(); g.moveTo(6, 0); g.lineTo(12, 11); g.lineTo(0, 11); g.fill(); g.fillStyle = c.dim; g.beginPath(); g.moveTo(6, 2.6); g.lineTo(10, 9.8); g.lineTo(2, 9.8); g.fill(); });
   const sq = (n, fill, ink, draw) => add(n, 22, 22, g => { box(g, 22, 22, fill, dark ? '#FAFAFA' : '#0A0A0A', 1.8); g.strokeStyle = g.fillStyle = ink; g.lineWidth = 2; draw(g); });
   sq('food', '#FFD400', '#0A0A0A', g => { g.beginPath(); g.moveTo(7.5, 5); g.lineTo(7.5, 17); g.moveTo(5, 5); g.lineTo(5, 9.5); g.lineTo(10, 9.5); g.lineTo(10, 5); g.moveTo(15, 17); g.lineTo(15, 5); g.quadraticCurveTo(11.8, 8, 13, 11.5); g.lineTo(15, 11.5); g.stroke(); });
+  const rond = (n, w, fill, ring, ink, d) => add(n, w, w, g => { g.beginPath(); g.arc(w / 2, w / 2, w / 2 - 1.2, 0, 7); g.fillStyle = fill; g.fill(); g.lineWidth = 2; g.strokeStyle = ring; g.stroke(); g.translate(w / 2 - 6, w / 2 - 6); g.strokeStyle = g.fillStyle = ink; g.lineWidth = 1.5; d(g); });
+  const wagen = g => { g.strokeRect(1.5, 1.500, 9, 7.5); g.beginPath(); g.moveTo(1.5, 5.5); g.lineTo(10.5, 5.5); g.stroke(); g.fillRect(2.5, 9.5, 2, 1.8); g.fillRect(7.5, 9.5, 2, 1.8); }, spoor = g => { g.strokeRect(2.5, .8, 7, 7.5); g.beginPath(); g.moveTo(2.5, 4.4); g.lineTo(9.5, 4.4); g.moveTo(3.5, 8.500); g.lineTo(1.8, 11.4); g.moveTo(8.5, 8.500); g.lineTo(10.2, 11.4); g.stroke(); };
+  rond('halte-b', 22, '#00695C', '#FFFFFF', '#FFFFFF', wagen); rond('halte-t', 22, '#4E342E', '#FFFFFF', '#FFFFFF', spoor); rond('halte-m', 28, '#CAFC03', '#0A0A0A', '#0A0A0A', wagen);
   sq('wc', dark ? '#121212' : '#FFFFFF', dark ? '#F4F7FA' : '#0A0A0A', g => { g.lineWidth = 1.6; g.beginPath(); g.moveTo(4.5, 7.5); g.lineTo(6, 14.5); g.lineTo(7.8, 9); g.lineTo(9.6, 14.5); g.lineTo(11, 7.5); g.moveTo(17.8, 9); g.quadraticCurveTo(13, 6, 13, 11); g.quadraticCurveTo(13, 16, 17.8, 13.4); g.stroke(); });
   sq('sos', '#DB1F26', '#FFFFFF', g => { g.fillRect(9.2, 5, 3.6, 12); g.fillRect(5, 9.2, 12, 3.6); });
 }
@@ -196,6 +210,14 @@ export async function setLook(map, look, skip) {
   if (my !== step) return;
   L_.sat.missed = false;
   map.firnLook = look; restyle(map);
+}
+/** Bussen en trein: b = data/bus.json, mijn = id van je eigen halte. */
+export function setBus(map, b, mijn) {
+  if (!b) return;
+  const side = { h4: -1, a8: 1, a5: 1, a6: 1, a7: 1 }, light = { '#00796B': '#5FE0CC', '#B45309': '#FFB74D', '#546E7A': '#C3D0D8' };
+  extra.bus = { l: fc(b.lijnen.map(l => ({ type: 'Feature', properties: { s: l.s === 'trein' ? 1 : 0, c: l.c, d: light[l.c] || l.c, o: side[l.id] || 0 }, geometry: { type: 'MultiLineString', coordinates: l.pad } }))),
+    h: fc(b.haltes.map(h => pt(h.p, { k: 'halte', id: h.id, n: h.n, i: h.trein ? 'halte-t' : 'halte-b', r: h.lift ? 0 : h.trein ? 1 : 2, mij: h.id === mijn }))) };
+  map.getSource('bus')?.setData(extra.bus.l); map.getSource('halte')?.setData(extra.bus.h);
 }
 /** Status is veranderd: lijnen, stations en gebiedslabels bijwerken. */
 export function updateStatus(map) {
@@ -243,8 +265,8 @@ export function navWay(map, a, b) {
 }
 /** Wat ligt er onder de vinger? Eerst precies, dan steeds ruimer (handschoenen). */
 export function pick(map, p) {
-  const layers = [['food'], ['numb-zwart', 'numb-rood', 'numb-blauw', 'numb-route', 'liftn', 'lift', 'liftx', 'run', 'runx'], ['poly']];
-  for (const r of [3, 9, 17, 24]) for (const l of r > 9 ? layers.slice(0, 2) : layers) {
+  const layers = [['haltem', 'halte', 'halted'], ['food'], ['numb-zwart', 'numb-rood', 'numb-blauw', 'numb-route', 'liftn', 'lift', 'liftx', 'run', 'runx'], ['poly']];
+  for (const r of [3, 9, 17, 24]) for (const l of r > 9 ? layers.slice(0, 3) : layers) {
     const f = map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: l.filter(q => map.getLayer(q)) });
     if (f.length) return f[0];
   }
@@ -252,7 +274,7 @@ export function pick(map, p) {
 }
 /** Alles wat er onder de vinger ligt, elke piste of lift één keer. Tik je precies op een nummer of naam, dan is dat hem. */
 export function picks(map, p) {
-  const f = pick(map, p); if (!f || f.properties.k === 'food' || f.layer.id === 'poly') return f ? [f] : [];
+  const f = pick(map, p); if (!f || f.properties.k === 'food' || f.properties.k === 'halte' || f.layer.id === 'poly') return f ? [f] : [];
   const q = (r, l) => map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: l.filter(x => map.getLayer(x)) });
   const l = q(4, ['numb-zwart', 'numb-rood', 'numb-blauw', 'numb-route', 'liftn']); if (l.length) return [l[0]];
   const out = new Map();

@@ -125,6 +125,26 @@ if (process.argv[3] === 'ritten') { // alleen maar rijden en wandelen, over will
     for (let i = 0; i < 9; i++) { const q = i % 2 ? nodes[near[Math.floor(u() * near.length)]] : stations[Math.floor(u() * stations.length)]; drive(nodes[snap(q)], 12 + u() * 10); walk([pos[0] + g() * 90, pos[1] + g() * 90]); sit(u() < 0.6 ? 1 : 0); until(t + (3 + u() * 30) * 60e3); }
   }
   truth.herstart = t + 60e3; truth.eind = t + 4 * 3600e3;
+} else if (process.argv[3] === 'bus') { // met skibus, lijnbus en trein door het dal, langs alle dalstations; daarna twee skidagen met de bus heen en terug
+  thuis();
+  const B = json('web/data/bus.json'), H = Object.fromEntries(B.haltes.map(x => [x.id, LL(x.p[1], x.p[0])])), id = i => B.haltes[i].id, stopt = n => { for (let i = 0; i < n; i++) row(...pos, 0, 0, 0); };
+  /** De echte weg van een lijn (pad in bus.json), van halte p naar halte q. */
+  const net = {}, langs = (l, p, q) => {
+    const G = net[l] ||= (() => { const N = [], K = new Map(), A = [], n = c => { const k = c.map(v => Math.round(v)).join(); if (!K.has(k)) { K.set(k, N.length); N.push(c); A.push([]); } return K.get(k); };
+      for (const o of B.lijnen.find(x => x.id === l).pad) for (let i = 1; i < o.length; i++) { const [a, b] = [LL(o[i - 1][1], o[i - 1][0]), LL(o[i][1], o[i][0])], m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 25)); let v = n(a); for (let j = 1; j <= m; j++) { const w = n([a[0] + (b[0] - a[0]) * j / m, a[1] + (b[1] - a[1]) * j / m]); A[v].push(w); A[w].push(v); v = w; } }
+      return { N, A }; })(), dicht = c => { let b = 0, d = Infinity; G.N.forEach((o, i) => { const e = Math.hypot(o[0] - c[0], o[1] - c[1]); if (e < d) { d = e; b = i; } }); return b; }, z = dicht(q), F = new Map([[dicht(p), -1]]), Q = [...F.keys()];
+    for (let i = 0; i < Q.length && !F.has(z); i++) for (const w of G.A[Q[i]]) if (!F.has(w)) { F.set(w, Q[i]); Q.push(w); }
+    if (!F.has(z)) throw new Error(`geen weg voor ${l}`); const r = [q]; for (let i = z; i >= 0; i = F.get(i)) r.unshift(G.N[i]); return [p, ...r]; };
+  /** Eén rit van een lijn langs deze haltes, bij elke halte 15 tot 60 seconden stil. */
+  const rit = (l, s) => { const a = t; pos = [...H[s[0]]]; stopt(40); for (let i = 1; i < s.length; i++) { along(langs(l, pos, H[s[i]]), l === 'zb' ? 19 : 13); stopt(15 + Math.round(u() * 45)); } truth.reizen.push([a, t]); };
+  until(at(27, 6, 0));
+  for (const l of B.lijnen) { const seen = new Set(); for (const d of B.diensten.filter(x => x.l === l.id)) for (const g of d.g) { const s = g.s.concat(g.na || []).map(id); if (s.length < 5 || seen.size > 3 || seen.has(d.k + s.length)) continue; seen.add(d.k + s.length); rit(l.id, s); walk([pos[0] + 40, pos[1] + 30]); sit(1); until(t + 6 * 60e3); } }
+  if (t > at(28, 6, 0)) throw new Error('te veel ritten voor één dag');
+  until(at(28, 8, 3)); rit('h4', ['firstmtn', 'aufenfeld', 'gemeinde', 'vaya', 'hzt']); ski('hochzillertal', { seed: 12, hours: 5, areas: ['hochzillertal'], first: 'Hochzillertal I', rideDown: 'Hochzillertal I' });
+  until(t + 120e3); walk(H.hzt); stopt(240); rit('h4', ['hzt', 'aufenfeld', 'gemeinde', 'firstmtn']); sit(1);
+  until(at(29, 8, 33)); rit('a8', ['firstmtn', 'a8_zumlwen', 'a8_raikaascha', 'aufenfeld', 'kar', 'ros']); ski('arena', { seed: 5, hours: 5, areas: ['arena'], first: 'Rosenalmbahn 1', rideDown: 'Rosenalmbahn 1' });
+  until(t + 120e3); walk(H.ros); stopt(300); rit('a8', ['ros', 'kar', 'aufenfeld', 'a8_raikaascha', 'a8_zumlwen', 'firstmtn']); sit(1);
+  truth.herstart = t + 6 * 3600e3; truth.eind = t + 7 * 3600e3;
 } else if (process.argv[3] === 'dagen') { // veel verschillende skidagen, met de lift omlaag of niet
   thuis();
   const A = [['mayrhofen', 'Penkenbahn'], ['hintertux', 'Gletscherbus 1'], ['arena', 'Rosenalmbahn 1'], ['hochzillertal', 'Hochzillertal I'], ['spieljoch', 'Spieljochbahn I'], ['mayrhofen', 'Horbergbahn'], ['arena', 'Dorfbahn Gerlos I']], n0 = +process.argv[4] || 0;

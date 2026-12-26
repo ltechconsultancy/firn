@@ -199,6 +199,7 @@ final class Note {
         o.route = n.route;
         String lead = n.get("lead"), brief = brief(a, false, now);
         double left = n.num("left"), dist = n.num("dist");
+        String bus = n.time("bus.t") > 0 && now > n.time("bus.t") + 60_000 ? "" : n.get("bus"); // de volgende bus of trein, tot hij weg is
         if (k.equals("way")) {
             o.kind = WAY;
             double m = n.num("m");
@@ -208,16 +209,18 @@ final class Note {
             o.turn = known && n.num("deg") == n.num("deg") ? Math.round(n.num("deg") / 5) * 5 : Double.NaN;
             o.lead = known ? "Naar het begin, hemelsbreed" : "Navigatie staat klaar bij het begin";
             if (known && age > QUIET_WAY) o.foot.add("Plek van " + clock(t));
+            if (!bus.isEmpty()) o.foot.add(bus);
             if (left > 0) o.foot.add("Daarna " + dur(left));
-            o.text = o.name + ". Bij de lift start de aanwijzing vanzelf";
-            o.s2 = known ? "Naar het begin" : "Navigatie staat klaar";
+            o.text = o.name + (bus.isEmpty() ? ". Bij de lift start de aanwijzing vanzelf" : ". " + bus);
+            o.s2 = !bus.isEmpty() ? bus : known ? "Naar het begin" : "Navigatie staat klaar";
         } else if (k.equals("end")) {
             o.kind = END;
             d = new String[]{"Je bent er", ""};
             o.icon = "vlag";
             o.bar = 1;
-            o.text = o.name;
-            o.s2 = "Je bent er";
+            if (!bus.isEmpty()) o.foot.add(bus);
+            o.text = bus.isEmpty() ? o.name : o.name + ". " + bus;
+            o.s2 = bus.isEmpty() ? "Je bent er" : bus;
         } else if (t <= 0 || age > (lift ? QUIET_LIFT : QUIET)) {
             o.kind = SEEK;
             d = new String[]{"Gps zoeken", ""};

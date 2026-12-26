@@ -45,6 +45,8 @@ export const I = {
   again: S('<path d="M5 12a7.500 7.500 0 107.500-7.500H6 M10 .8L6 4.500l4 3.700"/>'),
   flag: S('<path d="M5 22V3h14l-4 5 4 5H5"/>'),
   behind: S('<circle cx="12" cy="12" r="8.500"/><path d="M12 7v10 M8 11l4-4 4 4"/>'),
+  bus: S('<path d="M4 4h16v14H4z M4 12h16 M7 18v3 M17 18v3 M7.500 15h.1 M16.500 15h.1"/>'),
+  trein: S('<path d="M6 3h12v14H6z M6 10h12 M9.500 13.500h.1 M14.500 13.500h.1 M8 17l-3 4 M16 17l3 4"/>'),
   phone: S('<path d="M6 2h12v20H6z M10.5 18.5h3"/>'),
   sun: S('<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3 M12 19.5v3 M1.5 12h3 M19.5 12h3 M4.6 4.6l2 2 M17.4 17.4l2 2 M19.4 4.6l-2 2 M6.6 17.4l-2 2"/>'),
   moon: S('<path d="M20 14.5A8.500 8.500 0 119.500 4 7 7 0 0020 14.500z"/>'),

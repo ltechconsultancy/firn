@@ -14,7 +14,7 @@ export function show(el) {
   ${link()}
   ${K.fold('leg-kaart', 'Kleuren en tekens', `
     <div class="leg">${line('var(--blauw)')}Blauw, makkelijk</div><div class="leg">${line('var(--rood)')}Rood, gemiddeld</div><div class="leg">${line('var(--zwart)').replace('<path', '<rect x="0" y="3" width="44" height="12" fill="#fff"/><path')}Zwart, moeilijk</div><div class="leg">${line('var(--route)')}Skiroute of overig</div>
-    <div class="leg">${lift('var(--ink)')}Lift</div><div class="leg">${lift('var(--muted)')}Lift dicht of in voorbereiding</div><div class="leg">${line('var(--rood)', 1)}Piste dicht of in voorbereiding</div><div class="leg">${shut}Dicht of in voorbereiding</div><div class="leg"><svg class="swatch" viewBox="0 0 44 18"><path d="M3 9h38" stroke="#0A0A0A" stroke-width="16"/><path d="M4 9h36" stroke="#CAFC03" stroke-width="12"/><path d="M4 9h36" stroke="var(--rood)" stroke-width="5"/></svg>Je route</div>
+    <div class="leg">${lift('var(--ink)')}Lift</div><div class="leg">${lift('var(--muted)')}Lift dicht of in voorbereiding</div><div class="leg">${line('var(--rood)', 1)}Piste dicht of in voorbereiding</div><div class="leg">${shut}Dicht of in voorbereiding</div><div class="leg"><svg class="swatch" viewBox="0 0 44 18"><path d="M4 9h36" stroke="#00796B" stroke-width="8" stroke-linecap="round"/><path d="M4 9h36" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>Bus, met haltes als je inzoomt</div><div class="leg"><svg class="swatch" viewBox="0 0 44 18"><path d="M3 9h38" stroke="#4E342E" stroke-width="7"/><path d="M3 9h38" stroke="#fff" stroke-width="3" stroke-dasharray="8 8"/></svg>Trein, Zillertalbahn</div><div class="leg"><svg class="swatch" viewBox="0 0 44 18"><path d="M3 9h38" stroke="#0A0A0A" stroke-width="16"/><path d="M4 9h36" stroke="#CAFC03" stroke-width="12"/><path d="M4 9h36" stroke="var(--rood)" stroke-width="5"/></svg>Je route</div>
     <p class="small" style="margin-top:8px">Dicht staat alleen op de kaart als de status van vandaag is. Pisten zonder status staan er gewoon op: kijk altijd op de borden.</p>`)}
   ${K.fold('leg-nav', 'Navigatie', `<p class="small">De route loopt alleen over pisten, skiroutes en liften op de kaart en werkt zonder internet. De tijden zijn een schatting. De liftstatus ververst een paar keer per dag, in de Zillertal Arena en Hochzillertal hooguit elke 10 minuten: borden en afsluitingen op de piste gaan altijd voor.</p>
     <p class="small" style="margin-top:8px">Trillen: links één keer lang, rechts twee keer kort, lift of rechtdoor één keer kort, van de route af vier keer kort.</p>`)}
@@ -24,12 +24,13 @@ export function show(el) {
     <p style="margin-top:8px"><b>Lawinebericht en meetstations:</b> avalanche.report</p>
     <p style="margin-top:8px"><b>Weer:</b> Open-Meteo (CC BY 4.0), 14 dagen met ECMWF</p>
     <p style="margin-top:8px"><b>Sneeuwkaart:</b> Data: GeoSphere Austria (data.hub.geosphere.at), CC BY 4.0. Water is omgerekend naar cm: een schatting</p>
+    <p style="margin-top:8px"><b>Bus en trein:</b> dienstregelingen winter 2026/27 van Hochzillertal, Zillertal Arena en Zillertaler Verkehrsbetriebe, overgenomen op 26 december 2026. Verwachte tijden, zonder garantie. Haltes en lijnen: © OpenStreetMap-bijdragers</p>
     <p style="margin-top:8px"><b>Satelliet:</b> Datenquelle: <a href="https://basemap.at" target="_blank" rel="noopener noreferrer" style="color:inherit">basemap.at</a>, orthofoto (CC BY 4.0)</p>
     <p style="margin-top:8px"><b>Hoogtemodel:</b> Mapterhorn, met BEV, Land Salzburg en anderen (CC BY 4.0)</p>
     <p style="margin-top:8px"><b>Kaartsoftware:</b> MapLibre GL JS (BSD)</p>`)}
   <button class="btn choice" data-act="toestel"><span>Toestelcheck<span class="small">Wat werkt er op dit toestel?</span></span>${I.next}</button>
   ${update.slot()}
-  <p class="small">Firn ${native.state().version || '0.3.5'}. Privé, zonder account. Je sporen blijven op deze telefoon.</p></div>`;
+  <p class="small">Firn ${native.state().version || '0.3.6'}. Privé, zonder account. Je sporen blijven op deze telefoon.</p></div>`;
   update.sync();
 }
 export const acts = { back: () => history.length > 1 ? history.back() : go('kaart'), toestel: () => go('toestel'), melding: () => go('melding') };

@@ -10,6 +10,8 @@ import { R } from './rec.js';
 import * as L from './lagen.js';
 import * as K from './klap.js';
 import * as W from './kompas.js';
+import * as V from './bussen.js';
+import * as B from './bus.js';
 
 let map, el, d3 = false, watch = null, me = null, pos = null, vague = 0, follow = false, drawn = {}, paused = false, area = store.get('area');
 const PAD = { top: 150, bottom: 150, left: 34, right: 60 };
@@ -23,6 +25,7 @@ export function init(m) {
     const l = M.picks(map, e.point), f = l[0];
     if (!f) return hide();
     if (l.length > 1) return choose(l.map(x => x.properties));
+    if (f.properties.k === 'halte') return halte(f.properties.id);
     if (f.properties.k === 'food') return spot(f.properties.n, 'Hut of restaurant', 'food', f.geometry.coordinates);
     openItem(f.properties.id);
   });
@@ -91,6 +94,7 @@ export function show(root, arg) {
   K.cleanInfo(kept);
   draw();
   if (arg === 'sneeuw') snowOn();
+  if (arg?.startsWith('halte-')) V.start().then(b => { const h = b && B.halte(arg.slice(6)); if (h && shown) { map.jumpTo({ center: h.p, zoom: Math.max(map.getZoom(), 14.4) }); halte(h.id); } });
   if (!resumed) { resumed = true; wake(true); }
   sight();
   return () => { K.clean(false); nav?.leave(); shown = false; sight(); snowOff(); map.stop(); stopLoc(); paused = false; hide(); };
@@ -105,7 +109,7 @@ export function draw() {
   if (!el || !$('.top', el) && el.children.length) return;
   const z = look(area), note = told && told.area === area && Date.now() - told.at < 5 * 60e3 && !(z.at > told.at) ? told.text : '';
   const busy = fetching || z.k === 'leeg' && !note && loading();
-  shownLook = z.kop + z.sub;
+  const bus = V.chip(pos && !vague ? pos : null); shownLook = z.kop + z.sub + bus;
   const status = againBtn('fresh', z.kop, z.k === 'leeg' && busy ? 'Even geduld' : [z.sub, !note && z.next], { busy, warn: z.k === 'oud', note });
   const side = K.isOpen('zijknoppen');
   el.innerHTML = `
@@ -123,7 +127,7 @@ export function draw() {
       <button class="btn sq" data-act="info" aria-label="Legenda en bronnen">${I.info}</button>
       <button class="btn sq north" data-act="north" aria-label="Kaart naar het noorden" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 L16.5 12 H7.5 Z" fill="#E5202B" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/><path d="M12 22.5 L7.5 12 H16.5 Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/></svg></button>` : ''}
     </div>
-    <div class="over low" ${snowing() || !$('#sheet').hidden ? 'hidden' : ''}>${scales()}${status}<button class="osm" data-act="info">${osm()}</button></div>`;
+    <div class="over low" ${snowing() || !$('#sheet').hidden ? 'hidden' : ''}>${scales()}${bus ? `<div class="bus-rij">${bus}</div>` : ''}${status}<button class="osm" data-act="info">${osm()}</button></div>`;
   K.paintClean();
   snow?.mount(el);
   nav?.mount(el);
@@ -131,7 +135,7 @@ export function draw() {
 }
 let shownLook = '';
 /** Elke minuut: sluitingstijd voorbij, dag om, te oud geworden? Alleen dan opnieuw tekenen. */
-export function minute() { const z = look(area); if (shown && z.kop + z.sub !== shownLook) { draw(); refreshItem(); } }
+export function minute() { const z = look(area); if (shown && z.kop + z.sub + V.chip(pos && !vague ? pos : null) !== shownLook) { draw(); refreshItem(); } if (stop && !$('#sheet').hidden) halte(stop, true); }
 const osm = () => K.source(map);
 /** Wat op de schone kaart blijft staan: bron, opname, en bij de sneeuwkaart het tijdstip. */
 function kept() {
@@ -166,7 +170,8 @@ function compass() {
 
 const LAYERS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z M3.5 12.5L12 17l8.5-4.5 M3.5 16.5L12 21l8.5-4.5"/></svg>';
 export const acts = {
-  nav: b => withNav().then(n => n.act(b)),
+  nav: b => withNav().then(n => n.act(b)), ...V.knoppen(() => { if (stop) halte(stop, true); }),
+  busopen(b) { const h = B.halte(b.dataset.id); map.easeTo({ center: h.p, zoom: Math.max(map.getZoom(), 14.4), duration: 600 }); halte(h.id); },
   fresh: freshen,
   layers() { K.set('lagen', true); panel(); },
   base: b => change({ base: b.dataset.v }), colors: b => change({ colors: b.dataset.v }), route: b => change({ route: b.dataset.v }), flip: b => change({ [b.dataset.v]: b.getAttribute('aria-checked') !== 'true' }),
@@ -209,7 +214,7 @@ function terrain(on) {
 // ---------- lagen ----------
 const SW = { auto: ['linear-gradient(135deg,#F3F7FB 50%,#1D242B 50%)', '#DB1F26'], winter: ['#E4EDF5', '#0B6BD3'], nacht: ['#1D242B', '#2F8DF5'], contrast: ['#FFFFFF', '#0A0A0A'], lijnen: ['repeating-radial-gradient(circle at 20% 110%,#F3F7FB 0 5px,#8A5A2B 5px 6px)', '#DB1F26'], sat: ['radial-gradient(circle at 30% 40%,#5C7350 0 30%,#3E5237 31% 60%,#7D8468 61%)', '#F0222B'] };
 const CO = { std: ['#0B6BD3', '#DB1F26', '#0A0A0A'], blind: ['#0072B2', '#D55E00', '#0A0A0A'], steil: L.GRADE.map(x => x[1]) };
-const ON = [['steep', 'Steilheid', 'Terrein van 30 graden en meer'], ['status', 'Open en dicht', 'Dichte liften en pisten herkenbaar'], ['huts', "Hutten en wc's", ''], ['names', 'Namen', 'Bergen, dorpen en liften'], ['tracks', 'Mijn sporen', 'Al je dagen over elkaar']];
+const ON = [['steep', 'Steilheid', 'Terrein van 30 graden en meer'], ['status', 'Open en dicht', 'Dichte liften en pisten herkenbaar'], ['huts', "Hutten en wc's", ''], ['names', 'Namen', 'Bergen, dorpen en liften'], ['bus', 'Bussen en trein', 'Lijnen en haltes in het dal'], ['tracks', 'Mijn sporen', 'Al je dagen over elkaar']];
 function panel() {
   const l = map.firnLook, sc = $('#sheet .lagen') ? $('#sheet').scrollTop : 0;
   hide();
@@ -261,6 +266,14 @@ function card(key, head, body) {
 /** Sneeuwkaart en Kaartlagen samen: de sneeuwkaart wordt een smalle balk met de lagen erboven. Pas na het tekenen, want het blad gaat bij elke tik even dicht en weer open. */
 const share = () => queueMicrotask(() => { const s = $('#sheet'), on = snowing() && !s.hidden && s.dataset.zone === 'lagen'; document.body.classList.toggle('lagen-sneeuw', on); snow?.squeeze(on); });
 const spot = (n, sub, icon, at) => { hide(); here = { k: icon, label: n, at }; card('kaartje', `<span class="shield lift">${I[icon]}</span><span class="g"><h2>${esc(n)}</h2><span class="small">${esc(sub)}</span></span>`, icon === 'peak' ? '' : bring()); }; // een bergtop ligt niet aan de piste
+/** Kaartje van een bus- of treinhalte. stay = alleen de inhoud vernieuwen, je blijft staan waar je was. */
+let stop = null;
+function halte(id, stay) {
+  if (!B.halte(id)) return;
+  const top = stay ? $('#sheet').scrollTop : 0, k = V.kaartje(id); if (!stay) { hide(); K.set('halte', true); }
+  if (!K.isOpen('halte')) return;
+  stop = id; card('halte', k.kop, k.body); $('#sheet').scrollTop = top;
+}
 /** Meer dan één piste of lift onder de vinger: kort lijstje in plaats van gokken. */
 function choose(l) {
   hide();
@@ -270,7 +283,7 @@ function choose(l) {
 export function hide() {
   const s = $('#sheet'), was = !s.hidden;
   s.hidden = true; if (el) $(snowing() ? '.snw' : '.low', el)?.removeAttribute('hidden');
-  openId = null;
+  openId = null; stop = null;
   if (sel) { M.select(map, null, []); sel = null; }
   share();
   return was;

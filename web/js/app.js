@@ -6,10 +6,12 @@ import * as Map_ from './map.js';
 import * as kaart from './kaart.js';
 import * as update from './update.js';
 import * as melding from './melding.js';
+import * as bussen from './bussen.js';
+import * as dienst from './bus.js';
 import { R, pull, tick } from './rec.js';
 
-const LAZY = { opnemen: () => import('./opnemen.js'), dagen: () => import('./dagen.js'), dag: () => import('./dagen.js'), terug: () => import('./terugkijk.js'), deel: () => import('./delen.js'), sneeuw: () => import('./sneeuw.js'), toestel: () => import('./toestel.js'), melding: () => import('./meldkeuze.js'), info: () => import('./info.js') };
-const TAB = { kaart: 'kaart', opnemen: 'opnemen', toestel: 'opnemen', melding: 'kaart', dagen: 'dagen', dag: 'dagen', terug: 'dagen', deel: 'dagen', sneeuw: 'sneeuw', info: 'kaart' };
+const LAZY = { opnemen: () => import('./opnemen.js'), dagen: () => import('./dagen.js'), dag: () => import('./dagen.js'), terug: () => import('./terugkijk.js'), deel: () => import('./delen.js'), sneeuw: () => import('./sneeuw.js'), bus: () => import('./bussen.js'), toestel: () => import('./toestel.js'), melding: () => import('./meldkeuze.js'), info: () => import('./info.js') };
+const TAB = { kaart: 'kaart', opnemen: 'opnemen', toestel: 'opnemen', melding: 'kaart', dagen: 'dagen', dag: 'dagen', terug: 'dagen', deel: 'dagen', sneeuw: 'sneeuw', bus: 'kaart', info: 'kaart' };
 let page = kaart, clean = null, name = 'kaart', turn = 0, map;
 const view = $('#view');
 
@@ -100,7 +102,8 @@ await loadBase();
 map = Map_.createMap($('#map'), { camera: store.get('cam'), padding: 12 });
 kaart.init(map);
 route();
-map.once('load', () => { performance.mark('firn-kaart'); window.firnReady = true; melding.areas(); status(); });
+map.once('load', () => { performance.mark('firn-kaart'); window.firnReady = true; melding.areas(); status(); bussen.start(); });
+addEventListener('firn.bus', () => { if (map) Map_.setBus(map, dienst.data(), bussen.mijn()); if (name === 'kaart') kaart.draw(); else if (name !== 'bus') page.refresh?.(); });
 setInterval(status, 10 * 60e3); // geen every(): tijdens navigatie loopt dit door met het scherm uit
-every(60e3, () => { if (applyStatus()) Map_.updateStatus(map); if (name === 'kaart') kaart.minute(); }); // om 17:00 of om middernacht klopt de status ineens niet meer
+every(60e3, () => { if (applyStatus()) Map_.updateStatus(map); bussen.sync(); if (name === 'kaart') kaart.minute(); else if (name === 'sneeuw' || name === 'bus' || name === 'opnemen') page.refresh?.(); }); // om 17:00 of om middernacht klopt de status ineens niet meer
 export const _map = () => map;

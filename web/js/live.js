@@ -41,6 +41,10 @@ const VIE = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Vienna', hourCy
 function off(t) { const h = Math.floor(t / HOUR); if (offs[h] == null) { const p = Object.fromEntries(VIE.formatToParts(h * HOUR).map(x => [x.type, +x.value])); offs[h] = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - h * HOUR; } return offs[h]; }
 const mins = s => +s.slice(0, 2) * 60 + +s.slice(3, 5), clock = t => Math.floor((t + off(t)) / 60e3) % 1440, dayOf = t => Math.floor((t + off(t)) / 864e5);
 export const sameDay = (a, b) => dayOf(a) === dayOf(b);
+/** Klok van Tirol: dagnummer, minuten na middernacht en verschil met UTC (ms). Voor de dienstregeling van bus en trein. */
+export const tirol = t => ({ d: dayOf(t), m: clock(t), off: off(t) });
+/** Dagnummer en minuten (mag voorbij 1440) in Tirol -> ms. */
+export const tirolMs = (d, m) => { const u = d * 864e5 + m * 60e3; return u - off(u - HOUR); };
 /** 'hh:mm' in Tirol, plus dagen na de dag van t -> ms. */
 const atClock = (t, s, plus = 0) => { const u = (dayOf(t) + plus) * 864e5 + mins(s) * 60e3; return u - off(u - off(t)); };
 // ---------- rechtstreeks van de pagina van het skigebied ----------

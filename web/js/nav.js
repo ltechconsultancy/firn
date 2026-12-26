@@ -14,6 +14,8 @@ import * as V from './klap.js';
 import * as W from './aanloop.js';
 import * as C from './kompas.js';
 import * as melding from './melding.js';
+import * as B from './bus.js';
+import * as V2 from './bussen.js';
 
 const S = { mode: null, dest: null, from: null, level: 'gemiddeld', prefer: 'fast', r: null, t: null, pos: null, free: false, over: false, ...store.get('nav-pref', {}) };
 const sound = { say: true, buzz: true, ...store.get('nav-geluid', {}) };
@@ -224,15 +226,40 @@ const tightText = (k, way) => (k.late && k.end < Date.now() ? `De liften bij ${k
 // ---------- de melding van Android ----------
 const mark = s => (s.type === 'run' ? s.c : s.type === 'lift' ? 'lift:' + (s.t || 'lift') : 'lift:lopen'), numOf = s => (s.type === 'run' ? two(s.num || '') : '');
 /** Wat er nu in de melding hoort: hetzelfde als in beeld, maar ook met het scherm uit. Android bewaakt zelf hoe oud het is (t = de laatste goede meting). */
+// ---------- bus en trein ----------
+let fast = 0, bm = null;
+/**
+ * In de aanloop: de volgende bus of trein naar de lift, met lopen naar de halte. Kom je in het dal uit: de bus naar je eigen halte, en onderweg een waarschuwing als het krap wordt.
+ * -> { text, kort, sub, dep } of { warn, say }, null als er niets te zeggen is.
+ */
+function ride() {
+  if (S.mode !== 'go' || !S.r || !B.ready()) return null;
+  const now = Date.now(), key = [S.way ? 'way' : S.end ? 'end' : S.t?.step, V2.mijn()].join(); if (bm && bm.key === key && now - bm.at < 5000 && now >= bm.at) return bm.v;
+  const calc = () => {
+    if (S.way) {
+      if (!S.pos || S.vague || now - fast < 3 * 60e3) return null; // je zit al in de bus of in de auto
+      const x = B.naarLift(S.pos, S.way.c, V2.mijn(), now); return x && { text: V2.zin(x.rit), kort: V2.kort(x.rit), dep: x.rit.at, sub: x.min ? `${x.min} min lopen naar de halte` : 'Je staat bij de halte' };
+    }
+    const mij = V2.mijn(), l = S.r.steps, c = S.end && S.pos && !S.vague ? S.pos : l.length ? l[l.length - 1].coords.slice(-1)[0] : N.spot(S.dest.to); if (!mij || !c) return null;
+    const x = B.naarHuis(c, mij, S.end ? now : now + (S.t ? S.t.leftS : S.r.s) * 1000); if (!x) return null;
+    const last = B.hhmm(x.laatste.dep), voet = x.voet ? `Lopen kan ook: ongeveer ${x.voet} min` : '', walk = x.min ? `${x.min} min lopen naar de halte` : '';
+    if (S.end) return x.rit ? { text: V2.zin(x.rit), kort: V2.kort(x.rit), dep: x.rit.at, sub: [walk, x.rit.dep === x.laatste.dep ? 'Dit is de laatste' : '', voet].filter(Boolean).join('. '), last: x.rit.dep === x.laatste.dep } : { text: `De laatste bus ging om ${last}`, sub: voet };
+    const left = x.laatste.at - now - (S.t ? S.t.leftS : S.r.s) * 1000 - x.min * 60e3; if (left > 25 * 60e3) return null;
+    return x.mis ? { warn: `Laatste bus ${last} haal je niet`, say: `De laatste bus naar ${B.halte(mij).n} gaat om ${last}. Die haal je waarschijnlijk niet.` } : { warn: `Laatste bus ${last}`, say: `De laatste bus naar ${B.halte(mij).n} gaat om ${last}.` };
+  };
+  bm = { key, at: now, v: calc() }; return bm.v;
+}
+const rideRow = x => (x?.text ? `<div class="nv-bus">${I.bus}<span><b>${esc(x.text)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></div>` : '');
 function tell() {
   if (S.mode !== 'go' || !S.r) return melding.nav(null);
   const { r, t, dest, way: w, f } = S, base = { t: f && !S.t?.weak || w ? S.seen || '' : S.told || '', area: area(), say: +sound.say };
   if (f && !t?.weak) S.told = S.seen;
-  if (S.end) return melding.nav({ ...base, k: 'end', name: bare(dest.label, dest.num) });
-  const o = resting(r), k = S.k, warn = S.shutSaid ? `${S.shutSaid} is dicht` : o ? `Liften dicht${o.next ? `, open ${openText(o)}` : ''}` : k ? `${k.late ? 'Liften dicht om' : 'Krap: lift dicht om'} ${hm(k.end)}` : '';
+  const bus = ride(), busOut = bus?.text ? { bus: bus.kort || bus.text, 'bus.t': bus.dep } : {};
+  if (S.end) return melding.nav({ ...base, ...busOut, k: 'end', name: bare(dest.label, dest.num) });
+  const o = resting(r), k = S.k, warn = S.shutSaid ? `${S.shutSaid} is dicht` : o ? `Liften dicht${o.next ? `, open ${openText(o)}` : ''}` : k ? `${k.late ? 'Liften dicht om' : 'Krap: lift dicht om'} ${hm(k.end)}` : bus?.warn || '';
   if (w) {
     const deg = S.pos && w.d != null ? (Math.atan2((w.c[0] - S.pos[0]) * 75700, (w.c[1] - S.pos[1]) * 111195) * 180 / Math.PI + 360) % 360 : null, s = w.s;
-    return melding.nav({ ...base, k: 'way', m: w.d == null ? null : Math.round(w.d), deg: deg == null ? null : Math.round(deg), name: w.label, c: s && mark(s), num: s && numOf(s), left: Math.round(r.s), warn });
+    return melding.nav({ ...base, ...busOut, k: 'way', m: w.d == null ? null : Math.round(w.d), deg: deg == null ? null : Math.round(deg), name: w.label, c: s && mark(s), num: s && numOf(s), left: Math.round(r.s), warn });
   }
   const full = melding.route(r), all = Math.max(1, r.s), route = r.steps.map(s => `${Math.max(1, Math.round(s.s))}:${s.type === 'run' ? s.c : 'lift'}`).join(), at = S.f && { lat: S.f.lat, lon: S.f.lon };
   if (!t) return melding.nav({ ...base, t: '', k: 'nav', name: r.steps[0] ? nameOf(r.steps[0]) : bare(dest.label, dest.num), c: r.steps[0] && mark(r.steps[0]), num: r.steps[0] && numOf(r.steps[0]) });
@@ -327,7 +354,8 @@ function start(o) {
   S.asked = g.reason === 'permission';
   if (g.ok === false) { feed(false); if (g.reason === 'gps_off') native.openSettings('location'); return toast({ permission: 'Geef Firn eerst toestemming voor je plek, en tik dan weer op Start.', gps_off: 'Zet eerst de locatie van je telefoon aan.', storage: 'De opslag van je telefoon is vol.' }[g.reason] || 'Navigeren kan nu niet starten. Kijk bij Opnemen wat er mist.'); }
   const base = S.from || S.prop && { to: S.prop.to, label: S.prop.label };
-  Object.assign(S, { base, way, back: null, saved: null, k: null, from: null, prop: null, t: null, end: false, stuck: null, free: false, seen: way ? 0 : Date.now(), tried: 0, sig: sigOf(S.r), shutSaid: o?.shut || '', tightSaid: o?.tight || null, tightAt: 0, note: null, hush: !!o });
+  fast = 0; bm = null;
+  Object.assign(S, { base, way, busSaid: null, back: null, saved: null, k: null, from: null, prop: null, t: null, end: false, stuck: null, free: false, seen: way ? 0 : Date.now(), tried: 0, sig: sigOf(S.r), shutSaid: o?.shut || '', tightSaid: o?.tight || null, tightAt: 0, note: null, hush: !!o });
   trip();
   mode('go');
   paint();
@@ -339,7 +367,7 @@ function start(o) {
 /** Het begin van de route: { c plek, label, say, s eerste stap }. Zonder stappen is het doel zelf het begin (een dalstation). */
 function goal() {
   const l = S.r.steps, s = l[0]?.type === 'walk' ? l[1] || l[0] : l[0], base = S.from || S.prop || S.base, up = s?.type === 'lift' && s.dir === 'down' ? ' bergstation' : '';
-  if (!l.length) return { c: N.spot(S.dest.to), label: bare(S.dest.label, S.dest.num), say: S.dest.k === 'lift' ? N.atText({ type: 'lift', label: S.dest.label }) : S.dest.label, s: null };
+  if (!l.length) return { c: N.spot(S.dest.to.lift && !S.dest.to.at ? { ...S.dest.to, at: 'bottom' } /* het dalstation, niet het bergstation */ : S.dest.to), label: bare(S.dest.label, S.dest.num), say: S.dest.k === 'lift' ? N.atText({ type: 'lift', label: S.dest.label }) : S.dest.label, s: null };
   return s.type === 'walk' ? { c: s.coords[0], label: base?.label || 'de piste', say: base?.label || 'de piste', s } : { c: l[0].coords[0], label: nameFull(s) + up, say: N.atText(s) + up, s };
 }
 const nameFull = s => (s.type === 'run' && s.num ? `Piste ${two(s.num)}` : nameOf(s));
@@ -408,6 +436,7 @@ function step(f, pre) {
   S.pos = [f.lon, f.lat]; S.f = f; S.seen = Date.now();
   if (!document.hidden) { K.setMe(f.lon, f.lat, false, f.acc || 0); C.gps(f); }
   if (Date.now() - S.kept > 30e3) trip();
+  if ((f.speed || 0) > 6) fast = Date.now();
   if (S.way) return wayFix(f);
   const was = S.t?.step;
   let t = S.t = N.track(S.r, f);
@@ -447,6 +476,8 @@ function step(f, pre) {
     S.k = k;
     if (k && S.tightSaid !== key) { S.tightSaid = key; if (!t.say) say('Let op. ' + tightText(k)); else S.tightSaid = null; }
   }
+  const bus = !S.end && !S.stuck && ride();
+  if (bus?.warn && S.busSaid !== bus.warn && !t.say) { S.busSaid = bus.warn; say('Let op. ' + bus.say); }
   if (was != null && was !== t.step) paint();
   draw(); camera();
 }
@@ -493,7 +524,7 @@ function wayHtml() {
     : o ? `<span class="tag warn">${I.time}Liften dicht${o.next ? `, open ${openText(o)}` : ''}</span>` : S.k ? `<span class="tag warn">${I.time}${S.k.late ? 'Liften dicht om ' : 'Krap, dicht om '}${hm(S.k.end)}</span>` : '';
   return `<div class="nv-top ${big ? '' : 'mini'} ${!known || w.d < NEAR ? 'nu' : ''}" data-klap="nav" data-veeg role="button" tabindex="0" aria-expanded="${big}" aria-label="Aanwijzing groter of kleiner" aria-live="off">
       <div class="nv-main"><span class="nv-ico soort">${known ? wayArrow(w.c, big) : I.loc}</span><div class="nv-d ${known ? '' : 'zoek'}"><b>${v}</b><i>${u}</i></div>${big ? '' : `<div class="nv-mini"><b>${soft(w.label)}</b></div>`}${clean ? '' : V.arrow(big, true)}</div>
-      ${big ? `<div class="nv-to"><span>Naar het begin${known ? ', hemelsbreed' : ''}</span><div>${shield}<b class="${w.label.length > 34 ? 'long' : ''}">${soft(w.label)}</b></div></div>${far ? `<a class="btn big nv-maps" href="${mapLink(w.c)}" target="_blank" rel="noopener noreferrer">${I.map}Route erheen</a>` : ''}${row('Eerst', r.steps[0])}${row('Daarna', r.steps[1])}` : ''}
+      ${big ? `<div class="nv-to"><span>Naar het begin${known ? ', hemelsbreed' : ''}</span><div>${shield}<b class="${w.label.length > 34 ? 'long' : ''}">${soft(w.label)}</b></div></div>${rideRow(ride())}${far ? `<a class="btn big nv-maps" href="${mapLink(w.c)}" target="_blank" rel="noopener noreferrer">${I.map}Route erheen</a>` : ''}${row('Eerst', r.steps[0])}${row('Daarna', r.steps[1])}` : ''}
     </div>
     <div class="nv-low"><div class="nv-mid"><div class="nv-tags">${tag}</div><div class="nv-rt">${S.free ? `<button class="btn nv-re" data-act="nav" data-do="follow">${I.loc}Terug</button>` : ''}<span class="osm">${V.source(map)}</span></div></div>
     <div class="nv-bot" data-veeg>${V.grip('nav-balk', low, r.steps.length ? `<b>${dur(Math.max(60, r.s))}</b><b><small>${fromText(r)}</small></b><b>${km(r.m)}</b>` : '<b><small>Firn wijst de richting</small></b>', false, 'nv-left')}${low ? barHtml() : ''}</div></div>`;
@@ -511,13 +542,13 @@ function goHtml() {
     if (n) { ico = n.type === 'lift' ? liftIcon(n.t) : ARROW[t.turn] || ARROW.rechtdoor; lead = n.type === 'lift' ? `Neem de lift${n.dir === 'down' ? ' omlaag' : ''}` : n.type === 'walk' ? 'Loop een stukje' : TURN[t.turn] || 'Naar'; if (lift) lead = `Na de lift ${lead.charAt(0).toLowerCase()}${lead.slice(1)}`; shield = stepBadge(n); name = n.type === 'walk' ? short(n.m) : nameOf(n); } else { ico = I.flag; lead = 'Bestemming'; shield = badge(dest); name = bare(dest.label, dest.num); }
     after = `<div class="nv-now"><span>Nu</span>${stepBadge(t.now)}<b>${esc(nameOf(t.now))}</b></div>${then ? `<div class="nv-now"><span>Daarna</span>${stepBadge(then)}<b>${esc(nameOf(then))}</b></div>` : ''}`;
   }
-  const tag = quietGps ? `<span class="tag warn">${I.warn}Geen gps</span>` : t?.weak ? `<span class="tag warn">${I.warn}Gps onnauwkeurig</span>` : S.note && Date.now() - S.note.at < 8000 ? `<span class="tag">${I.again}${esc(S.note.text.replace(/\. $/, ''))}</span>` : mute && sound.say && !S.end ? `<button class="tag warn nv-voice" data-act="nav" data-do="voice">${I.warn}Geen Nederlandse stem, tik om te regelen</button>` : S.k && !S.end ? `<span class="tag warn">${I.time}${S.k.late ? 'Liften dicht om ' : 'Krap, dicht om '}${hm(S.k.end)}</span>` : '';
+  const tag = quietGps ? `<span class="tag warn">${I.warn}Geen gps</span>` : t?.weak ? `<span class="tag warn">${I.warn}Gps onnauwkeurig</span>` : S.note && Date.now() - S.note.at < 8000 ? `<span class="tag">${I.again}${esc(S.note.text.replace(/\. $/, ''))}</span>` : mute && sound.say && !S.end ? `<button class="tag warn nv-voice" data-act="nav" data-do="voice">${I.warn}Geen Nederlandse stem, tik om te regelen</button>` : S.k && !S.end ? `<span class="tag warn">${I.time}${S.k.late ? 'Liften dicht om ' : 'Krap, dicht om '}${hm(S.k.end)}</span>` : !S.end && ride()?.warn ? `<span class="tag warn">${I.bus}${esc(ride().warn)}</span>` : '';
   const left = t ? t.leftS : r.s, m = r.steps.slice(t ? t.step : 0).reduce((a, s, i) => a + (s.type !== 'run' ? 0 : t && !i ? t.toNext : s.m), 0);
   // op de schone kaart komt de smalle balk vanzelf terug als je hem nodig hebt
   const soon = !t || S.stuck || S.end || quietGps || (t.now.type === 'lift' ? inLift(t) <= 1 : t.toNext < NEAR);
   return `<div class="nv-top ${big ? '' : 'mini'} ${S.end ? 'end' : ''} ${soon ? 'nu' : ''}" ${S.end ? '' : `data-klap="nav" ${S.stuck ? '' : 'data-veeg'} role="button" tabindex="0" aria-expanded="${big}" aria-label="Aanwijzing groter of kleiner"`} aria-live="off">
       <div class="nv-main"><span class="nv-ico">${ico}</span><div class="nv-d ${S.end ? 'txt' : t ? '' : 'zoek'}"><b>${v}</b><i>${u}</i></div>${big ? '' : `<div class="nv-mini">${t?.next?.type === 'lift' ? '' : shield}<b>${soft(name)}</b></div>`}${S.end || clean ? '' : V.arrow(big, true)}</div>
-      ${big ? `<div class="nv-to">${lead ? `<span>${lead}</span>` : ''}<div>${shield}<b class="${name.length > 34 ? 'long' : ''}">${soft(name)}</b></div></div>${after}` : ''}
+      ${big ? `<div class="nv-to">${lead ? `<span>${lead}</span>` : ''}<div>${shield}<b class="${name.length > 34 ? 'long' : ''}">${soft(name)}</b></div></div>${after}${S.end ? rideRow(ride()) : ''}` : ''}
       ${S.stuck && !S.end ? alts(S.stuck.alts) : ''}
     </div>
     <div class="nv-low"><div class="nv-mid"><div class="nv-tags">${tag}</div><div class="nv-rt">${S.free ? `<button class="btn nv-re" data-act="nav" data-do="follow">${I.loc}Naar mij</button>` : ''}<span class="osm">${V.source(map)}</span></div></div>

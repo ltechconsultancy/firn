@@ -4,8 +4,8 @@
 set -eu
 cd "$(dirname "$0")"
 
-VERSION_NAME="0.3.5"
-VERSION_CODE="9"
+VERSION_NAME="0.3.6"
+VERSION_CODE="10"
 MIN_SDK=29
 TARGET_SDK=35
 COMPILE_SDK=36   # voor Live Updates; de regels van Android 15 (TARGET_SDK) blijven gelden

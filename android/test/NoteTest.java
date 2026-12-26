@@ -58,6 +58,12 @@ public class NoteTest {
         FirnTest.eq(205.0, n.turn, "pijl op 5 graden");
         n = Note.nav(nav("k=way", "t=" + (NOW - 8 * MIN), "m=3240", "deg=203", "name=Horbergbahn"), open, false, NOW);
         FirnTest.ok(n.big.equals("Begin") && n.turn != n.turn, "aanloop zonder verse plek: geen afstand en geen pijl");
+        // bus of trein in de aanloop en aan het eind: staat erbij tot hij weg is
+        n = Note.nav(nav("k=way", "m=3240", "deg=203", "name=Hochzillertal I", "bus=Bus 4 om 08:55, aan 09:00", "bus.t=" + (NOW + 9 * MIN)), open, false, NOW);
+        FirnTest.eq("Bus 4 om 08:55, aan 09:00", n.foot.get(0), "bus in de aanloop");
+        FirnTest.eq("Bus 4 om 08:55, aan 09:00", n.s2, "ook ingeklapt");
+        FirnTest.eq("Naar het begin", Note.nav(nav("k=way", "m=3240", "name=X", "bus=Bus 4 om 08:55", "bus.t=" + (NOW - 2 * MIN)), open, false, NOW).s2, "bus al weg: niet meer noemen");
+        FirnTest.eq("Bus 4 om 16:20, aan 16:25", Note.nav(nav("k=end", "name=Kaltenbach", "bus=Bus 4 om 16:20, aan 16:25", "bus.t=" + (NOW + 5 * MIN)), open, false, NOW).s2, "bus naar huis");
         n = Note.nav(nav("k=off", "m=120", "name=Ga terug naar de piste"), open, false, NOW);
         FirnTest.eq("Van de route af", n.lead, "van de route af");
         FirnTest.eq("Je bent er", Note.nav(nav("k=end", "name=Finkenberg"), open, false, NOW).big, "er");

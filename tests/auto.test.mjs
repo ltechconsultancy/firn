@@ -1,5 +1,5 @@
 // Automatisch opnemen, een hele week (het plan 'Automatisch opnemen'): Android-simulatie draaien en de sporen nakijken met analyse.js.
-// node --test tests/auto.test.mjs   (SOORT=ritten: alleen rijden en wandelen; SOORT='dagen 1': veertien andere skidagen)
+// node --test tests/auto.test.mjs   (SOORT=ritten: alleen rijden en wandelen; SOORT='dagen 1': veertien andere skidagen; SOORT=bus: alle bus- en treinritten, en twee skidagen met de bus)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

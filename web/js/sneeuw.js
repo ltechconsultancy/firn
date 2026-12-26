@@ -4,6 +4,7 @@ import { AREAS } from './names.js';
 import * as live from './live.js';
 import { about } from './sneeuwreken.js';
 import { go } from './app.js';
+import * as V from './bussen.js';
 
 let busy = false, told = null;
 /** Alles nu ophalen. De knop en de regels eronder zeggen daarna wanneer er gekeken is. app.js tekent daarna de kaart bij. */
@@ -36,7 +37,7 @@ function draw() {
   el.innerHTML = `<div class="page"><div class="head sn-head"><div class="g"><h1>Sneeuw</h1><div class="versknop" aria-live="polite">${againBtn('again', 'Verversen', `${navigator.onLine ? '' : 'Geen internet. '}${z.at ? `Liften nagekeken ${live.when(z.at)}` : 'Nog geen gegevens'}`, { busy: busy || !z.at && live.loading(), note: told && Date.now() - told.at < 5 * 60e3 ? told.text : '' })}</div></div><button class="btn sq" data-act="info" aria-label="Bronnen">${I.info}</button></div>
     ${navigator.onLine ? '' : `<section class="card" style="background:var(--yellow);color:#0A0A0A"><h2>Geen internet</h2><p style="margin-top:4px">Je ziet de laatst bewaarde gegevens. Let op het tijdstip.</p></section>`}
     <button class="btn choice pri" data-act="map"><span>Sneeuwkaart<span class="small">Wat valt er, wat ligt er</span></span>${I.next}</button>
-    ${keys.map(k => area(k, open[k] ?? k === keys[0])).join('')}</div>`;
+    ${V.blok()}${keys.map(k => area(k, open[k] ?? k === keys[0])).join('')}</div>`;
   el.querySelector('.page').scrollTop = sc;
   for (const h of el.querySelectorAll('.hrs')) h.scrollLeft = side[h.dataset.k] || 0;
 }
@@ -131,5 +132,5 @@ function ahead(k) {
 }
 const DAY = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
 const station = s => `<p><b>${esc(s.n)}</b></p><p style="margin-top:4px">${num(s.e)} m: ${num(s.hs)} cm sneeuw${s.d24 != null ? `, ${s.d24 >= 0 ? '+' : '−'}${num(Math.abs(s.d24))} cm in 24 uur` : ''}${s.temp != null ? `, ${num(s.temp, 1)}°` : ''}</p>${stamp(s.t, 'avalanche.report', live.saved('stations').at, Date.now() - s.t > 12 * 3600e3, 'gemeten')}`;
-export const acts = { again, info: () => go('info'), map: () => go('kaart/sneeuw'), fold(b) { const k = b.dataset.k; open = { ...open, [k]: b.getAttribute('aria-expanded') !== 'true' }; store.set('snowopen', open); draw(); } };
+export const acts = { again, ...V.knoppen(() => draw()), info: () => go('info'), map: () => go('kaart/sneeuw'), fold(b) { const k = b.dataset.k; open = { ...open, [k]: b.getAttribute('aria-expanded') !== 'true' }; store.set('snowopen', open); draw(); } };
 export const refresh = () => el?.isConnected && el.querySelector('.page') && draw();

@@ -4,7 +4,7 @@ import * as native from './native.js';
 
 export const BASES = { auto: 'Volgt de app', winter: 'Winter', nacht: 'Nacht', contrast: 'Contrast', lijnen: 'Hoogtelijnen', sat: 'Satelliet' };
 export const COLORS = { std: 'Standaard', blind: 'Kleurenblind', steil: 'Steilheid' };
-const START = { base: 'auto', colors: 'std', steep: false, status: true, huts: true, names: true, tracks: false, route: 'lime' };
+const START = { base: 'auto', colors: 'std', steep: false, status: true, huts: true, names: true, bus: true, tracks: false, route: 'lime' };
 export const look = () => ({ ...START, ...store.get('lagen', {}) });
 export const save = l => { store.set('lagen', Object.fromEntries(Object.entries(l).filter(([k, v]) => START[k] !== undefined && START[k] !== v))); mark(); };
 

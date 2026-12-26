@@ -7,6 +7,7 @@ import { hm } from './live.js';
 import { bare } from './names.js';
 import * as K from './klap.js';
 import { link } from './meldkeuze.js';
+import * as V from './bussen.js';
 
 let el, alt = null, starting = 0;
 export function show(root) {
@@ -56,7 +57,7 @@ function draw() {
     <div class="head"><div><h1>Opnemen</h1><p class="kick">1 punt per seconde</p></div></div>
     ${dayCard(s)}${s.auto?.on ? autoCard(s) : ''}
     <button class="btn ${s.auto?.on ? '' : 'pri '}big start" data-act="start">${I.rec}${s.auto?.on ? 'Start nu' : 'Start'}</button>
-    ${s.auto?.on ? '' : autoCard(s)}
+    ${s.auto?.on ? '' : autoCard(s)}${V.blok()}
     ${todo.length ? `<section class="card"><h2>Eerst regelen</h2>${todo.map(([t, x, w, b]) => `<div class="check"><div class="g"><b>${t}</b><p class="small">${x}</p></div><button class="btn pri" data-act="settings" data-w="${w}">${b}</button></div>`).join('')}</section>`
     : `<section class="card"><div class="row"><span class="tag ok">${I.check}Klaar</span><p class="g">Locatie, meldingen en batterij staan goed.</p></div></section>`}
     ${K.fold('op-camera', 'Voor de Insta360 X3', `<p>${s.auto?.on ? '' : 'Start de opname vóór de eerste lift. '}Verbind de camera 's ochtends één keer met de telefoon, dan loopt de cameraklok gelijk.</p>`)}
@@ -75,7 +76,7 @@ function live(s) {
     ${K.fold('op-cijfers', 'Vandaag', '<div class="nums" id="l-n"></div>')}
     ${mode === 'pauze' ? '' : '<div class="row" id="l-g" style="min-height:34px;margin-bottom:18px"></div>'}
     <div style="margin:auto 0 20px"><button class="btn big" data-act="ask">Stoppen</button></div>
-    ${autoCard(s)}
+    ${V.mijn() ? V.blok() : ''}${autoCard(s)}
   </div></div>`;
   upd(s);
 }
@@ -126,6 +127,6 @@ export const acts = {
     if (id && native.listTracks().some(t => t.id === id)) go('dag/' + id); else draw();
   },
   settings(b) { native.openSettings(b.dataset.w); },
-  toestel: () => go('toestel'), melding: () => go('melding'),
+  ...V.knoppen(() => draw()), toestel: () => go('toestel'), melding: () => go('melding'),
 };
 export const refresh = () => { if (el) { if (mode === 'uit' || kind(native.state()) !== mode) draw(); else upd(); } };

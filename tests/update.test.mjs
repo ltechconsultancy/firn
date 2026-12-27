@@ -36,7 +36,7 @@ async function targets(p) {
 test('gewone browser: geen updateknop', async () => {
   const { ctx, page: p, errors, seen } = await open(b, { hash: '#info' });
   try {
-    await p.waitForFunction(() => /Privé, zonder account/.test(document.querySelector('#view').innerText));
+    await p.waitForFunction(() => /Zonder account en zonder statistiek/.test(document.querySelector('#view').innerText));
     await p.waitForTimeout(4000);
     assert.equal(await card(p).count(), 0); assert.equal(await notice(p).count(), 0);
     assert.equal(await p.getByText('Zoek update').count(), 0);

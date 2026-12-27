@@ -1,0 +1,13 @@
+/* De pagina's voor de deur: besloten, uitnodiging, beheer. Rest van de stijl: kijk.css */
+html, body { height: auto; min-height: 100%; overflow: auto; }
+.deur { max-width: 480px; margin: 0 auto; padding: calc(var(--t) + 28px) 18px calc(var(--b) + 40px); }
+.kaart { background: var(--paper); border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: 20px; margin: 0 6px 24px 0; }
+.kaart h1 { font-size: 29px; margin-bottom: 10px; } .kaart h2 { font: 700 20px/1.2 "Space Grotesk", sans-serif; margin-bottom: 8px; } .kaart p + p { margin-top: 10px; }
+.kaart .btn { width: calc(100% - 4px); min-height: 56px; margin-top: 16px; font-size: 17px; text-decoration: none; color: var(--ink); }
+.kaart .btn.pri { background: var(--accent); color: #0A0A0A; } .btn[disabled] { opacity: .5; }
+label { display: block; font-weight: 700; margin-top: 12px; }
+input, select { display: block; width: 100%; height: 52px; margin-top: 6px; padding: 0 12px; font: 500 17px "Space Grotesk", sans-serif; color: var(--ink); background: var(--paper); border: 3px solid var(--ink); border-radius: 0; }
+.fout { margin-top: 12px; font-weight: 700; }
+.lid { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 2px solid var(--soft); } .lid:first-child { border-top: 0; }
+.lid div { flex: 1; min-width: 0; } .lid b { display: block; font-size: 18px; overflow-wrap: anywhere; } .lid span { font-size: 14.5px; color: var(--muted); }
+.lid button { flex: none; min-height: 48px; padding: 0 12px; border: 2px solid var(--ink); font-weight: 700; } .lid button.zeker { background: var(--yellow); color: #0A0A0A; }

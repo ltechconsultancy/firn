@@ -1,6 +1,7 @@
 // Scherm Sneeuw: per gebied liften, pisten, sneeuw, lawinegevaar en weer. Altijd met tijdstip.
 import { I, esc, num, store, fig, againBtn } from './ui.js';
 import { AREAS } from './names.js';
+import * as W from './weer.js';
 import * as live from './live.js';
 import { about } from './sneeuwreken.js';
 import { go } from './app.js';
@@ -18,7 +19,6 @@ async function again() {
 let el, alive = 0, open = store.get('snowopen', {});
 const LV = ['Geen oordeel', 'Laag', 'Matig', 'Aanzienlijk', 'Groot', 'Zeer groot'];
 const PROB = { new_snow: 'verse sneeuw', wind_slab: 'stuifsneeuw', persistent_weak_layers: 'zwakke oude lagen', wet_snow: 'natte sneeuw', gliding_snow: 'glijdende sneeuw', cornices: 'overhangende randen', no_distinct_avalanche_problem: 'geen duidelijk probleem', favourable_situation: 'gunstig' };
-const WX = c => (c <= 1 ? ['Zon', I.sun] : c === 2 ? ['Half bewolkt', I.part] : c === 3 ? ['Bewolkt', I.cloud] : c <= 48 ? ['Mist', I.fog] : c <= 57 ? ['Motregen', I.rain] : c <= 67 ? ['Regen', I.rain] : c <= 77 ? ['Sneeuw', I.snowy] : c <= 82 ? ['Buien', I.rain] : c <= 86 ? ['Sneeuwbuien', I.snowy] : ['Onweer', I.storm]);
 const E = v => (v === 'treeline' ? 'boomgrens' : `${num(+v)} m`);
 const band = l => (l.lo && l.hi ? `${E(l.lo)} tot ${E(l.hi)}` : l.lo ? `Boven ${E(l.lo)}` : l.hi ? `Onder ${E(l.hi)}` : 'Alle hoogtes');
 /** Wanneer keken wij (at), en hoe oud is wat de bron geeft (t). word = hoe je dat noemt. */
@@ -69,7 +69,7 @@ function area(k, isOpen) {
   return `<section class="card area">${head}${none}
     ${sub(k, 'lift', 'Liften en pisten', d?.lifts ? (done ? 'dicht' : old ? 'verouderd' : `${num(d.lifts.open)} van ${num(d.lifts.total)}`) : '', () => `${d ? `<div class="nums">${part(d.lifts, 'liften')}${part(d.slopes, 'pisten')}</div>${done ? `<p style="margin-top:8px"><b>De liften zijn ${o.s === 'dicht' ? 'nu' : 'nog'} dicht${next ? `, ${next}` : ''}.</b></p>` : ''}${stamp(d.stand || d.lt, d.src, d.at, stale)}` : `<p>${live.loading() ? 'Liftstatus ophalen' : 'De liftstatus van dit gebied is nog niet binnen.'}</p>`}<p class="small" style="margin-top:10px">Actueler staat het bij het skigebied zelf:</p>${links(k)}`)}
     ${sub(k, 'sneeuw', 'Sneeuw', cm, d?.snow && (() => `<div class="nums">${fig(num(d.snow.top), 'cm', `berg${d.snow.valley != null ? `, dal ${num(d.snow.valley)} cm` : ''}`)}${fig(fresh == null ? '–' : `+${num(fresh)}`, fresh == null ? '' : 'cm', fresh == null ? 'vers, onbekend' : 'vers in 24 uur')}</div>${stamp(d.t, 'LiftRadar', live.saved('lr_' + AREAS[k].lr).at, late)}`))}
-    ${danger(k)}${weather(k, w)}${ahead(k)}${s ? sub(k, 'station', 'Meetstation', st ? `${num(s.hs)} cm` : 'verouderd', () => station(s)) : ''}
+    ${danger(k)}${weather(k)}${ahead(k)}${s ? sub(k, 'station', 'Meetstation', st ? `${num(s.hs)} cm` : 'verouderd', () => station(s)) : ''}
   </section>`;
 }
 function danger(k) {
@@ -86,29 +86,29 @@ function danger(k) {
       ${b.probs.length ? `<p class="small" style="margin-top:8px">Let op: ${[...new Set(b.probs.map(p => PROB[p.k] || p.k))].join(', ')}.</p>` : ''}${stamp(b.pub, 'avalanche.report', av.at, old, 'bericht van')}${old ? `<p class="small">Dit bericht geldt niet meer. ${av.at > b.to ? 'Er is nog geen nieuw bericht.' : 'Tik bovenaan op Verversen.'}</p>` : b.to ? `<p class="small">Geldig tot ${live.when(b.to)}.</p>` : ''}`;
   }).join('')}`);
 }
-function weather(k, w) {
-  if (!w) return '';
-  const got = live.saved('meteo').at, t = Date.parse(w.time + 'Z') - w.off * 1000, old = Date.now() - t > 6 * 3600e3, [txt, ic] = WX(w.code), today = new Date().toLocaleDateString('sv');
-  const days = w.days.filter(d => d[0] >= today).slice(0, 4);
-  return sub(k, 'weer', 'Weer', old ? 'verouderd' : `${num(w.temp)}°`, () => `<p class="small">Op ${num(w.elev)} m</p>
-    <div class="row" style="margin-top:8px"><span style="width:44px;height:44px">${ic}</span><div class="num"><b style="font-size:32px">${num(w.temp)}°</b></div><div class="g"><b>${txt}</b><p class="small">Wind ${num(w.wind)}, stoten ${num(w.gust)} km/u${w.zero != null ? `. Vorstgrens ${num(Math.round(w.zero / 50) * 50)} m` : ''}</p></div></div>
-    <div class="wx">${days.map(d => `<div><b>${d[0] === today ? 'vandaag' : live.day(Date.parse(d[0] + 'T12:00')).slice(0, 2)}</b>${WX(d[1])[1]}<div class="small" style="color:var(--ink)">${num(d[2])}° / ${num(d[3])}°</div><div class="small">${d[4] >= .5 ? `+${num(d[4])} cm` : 'droog'}</div></div>`).join('')}</div>
-    ${stamp(t, 'Open-Meteo', got, old)}`) + hours(k, w, t, old, got);
+/** Weer op de berg, in het midden of in het dal: de keuze geldt voor alles in dit blok en voor Weer per uur. */
+function weather(k) {
+  const l = live.weathers(k); if (!l.length) return '';
+  const p = W.kies(l), got = live.saved('meteo').at, t = live.weatherAt(p.w), old = live.weatherOld(p.w), kort = l.filter(x => x.k !== 'midden').map(x => `${x.k} ${W.graad(x.w)}`).join(', ');
+  return sub(k, 'weer', 'Weer', old ? 'verouderd' : kort, () => `${W.keuze(l, p)}${plek(p)}${W.nu(p)}${W.dagen(p)}
+    <p class="small" style="margin-top:10px">${W.SOM}</p>${stamp(t, 'Open-Meteo', got, old)}
+    ${p.at ? `<button class="btn wkaart" data-act="opkaart" data-a="${k}" data-v="${p.k}">${I.map}Toon op de kaart</button>` : ''}`) + hours(k, l, p, t, old, got);
 }
+const plek = p => `<p class="wplek"><b>${W.waar(p)}</b>${p.st ? `<span class="small">${esc(p.st)}</span>` : ''}</p>`;
 /** Per uur vanaf nu, opzij te schuiven. Zicht als de bron dat geeft, anders bewolking. */
-function hours(k, w, t, old, got) {
-  const h = w.byHour; if (!h) return '';
+function hours(k, l, p, t, old, got) {
+  const { w } = p, h = w.byHour; if (!h) return '';
   const t0 = Date.parse(h.from + 'Z') - w.off * 1000, skip = Math.max(0, Math.floor((Date.now() - t0) / 3600e3)), at = i => new Date(t0 + i * 3600e3 + w.off * 1000); // klok van het skigebied
   const ix = h.temp.map((_, i) => i).slice(skip);
   if (!ix.length) return '';
-  const sum = h.snow.slice(skip, skip + 24).filter(v => v != null).reduce((a, b) => a + b, 0), wet = ix.some(i => h.rain[i] >= .1), vis = ix.some(i => h.vis[i] != null);
+  const day = a => a.slice(skip, skip + 24).filter(v => v != null).reduce((a, b) => a + b, 0), wet = ix.some(i => h.rain[i] >= .1), vis = ix.some(i => h.vis[i] != null);
   const row = (n, unit, f, cls = '') => `<tr class="${cls}"><th scope="row">${n}<small>${unit}</small></th>${ix.map(i => `<td>${f(i)}</td>`).join('')}</tr>`, v = (x, d) => (x == null ? '–' : num(x, d));
   const km = m => (m == null ? '–' : m < 950 ? `${num(Math.max(.1, m / 1000), 1)}` : m >= 20000 ? '20+' : num(m / 1000));
-  const body = () => `<div class="hrs" data-k="${k}" tabindex="0" role="region" aria-label="Weer per uur, schuif opzij"><table><thead><tr><th scope="col">Uur</th>${ix.map((i, q) => `<td class="${at(i).getUTCHours() === 0 ? 'new' : ''}">${q === 0 ? 'nu' : at(i).getUTCHours() === 0 ? DAY[at(i).getUTCDay()] : String(at(i).getUTCHours()).padStart(2, '0')}</td>`).join('')}</tr></thead><tbody>
-    ${row('Weer', '', i => (h.code[i] == null ? '–' : `<span title="${WX(h.code[i])[0]}">${WX(h.code[i])[1]}</span>`))}${row('Temp.', '°C', i => v(h.temp[i]), 'big')}${row('Sneeuw', 'cm', i => (h.snow[i] == null ? '–' : h.snow[i] >= .1 ? `<b>${num(h.snow[i], h.snow[i] < 10 ? 1 : 0)}</b>` : '0'))}${wet ? row('Regen', 'mm', i => (h.rain[i] == null ? '–' : h.rain[i] >= .1 ? `<b>${num(h.rain[i], 1)}</b>` : '0')) : ''}
+  const body = () => `${open[`${k}/weer`] === false ? W.keuze(l, p) : ''}${plek(p)}<div class="hrs" data-k="${k}" tabindex="0" role="region" aria-label="Weer per uur, schuif opzij"><table><thead><tr><th scope="col">Uur</th>${ix.map((i, q) => `<td class="${at(i).getUTCHours() === 0 ? 'new' : ''}">${q === 0 ? 'nu' : at(i).getUTCHours() === 0 ? DAY[at(i).getUTCDay()] : String(at(i).getUTCHours()).padStart(2, '0')}</td>`).join('')}</tr></thead><tbody>
+    ${row('Weer', '', i => (h.code[i] == null ? '–' : `<span title="${W.WX(h.code[i])[0]}">${W.WX(h.code[i])[1]}</span>`))}${row('Temp.', '°C', i => v(h.temp[i]), 'big')}${row('Sneeuw', 'cm', i => (h.snow[i] == null ? '–' : h.snow[i] >= .1 ? `<b>${num(h.snow[i], h.snow[i] < 10 ? 1 : 0)}</b>` : '0'))}${wet ? row('Regen', 'mm', i => (h.rain[i] == null ? '–' : h.rain[i] >= .1 ? `<b>${num(h.rain[i], 1)}</b>` : '0')) : ''}
     ${row('Wind', 'km/u', i => v(h.wind[i]))}${row('Stoten', 'km/u', i => (h.gust[i] >= 60 ? `<b>${v(h.gust[i])}</b>` : v(h.gust[i])))}${vis ? row('Zicht', 'km', i => km(h.vis[i])) : row('Bewolkt', '%', i => v(h.cloud[i]))}${row('Vorst', 'm', i => (h.zero[i] == null ? '–' : num(Math.round(h.zero[i] / 50) * 50)))}</tbody></table></div>
-    <p class="small" style="margin-top:8px">Verwachting op ${num(w.elev)} m. Vorst = hoogte waar het 0° is.</p>${stamp(t, 'Open-Meteo', got, old)}`;
-  return sub(k, 'uur', 'Weer per uur', sum >= .5 ? `+${num(sum)} cm in 24 u` : 'droog', body);
+    <p class="small" style="margin-top:8px">${W.SOM} Vorst = hoogte waar het 0° is.</p>${stamp(t, 'Open-Meteo', got, old)}`;
+  return sub(k, 'uur', 'Weer per uur', `${p.k}: ${W.valt(day(h.snow), day(h.rain))[0]}, 24 u`, body);
 }
 const span = ([lo, , hi], unit = '') => { const a = about(lo), b = about(hi); return hi < 1 ? 'geen' : a === b ? `ca. ${num(b)}${unit}` : `${num(a)} tot ${num(b)}${unit}`; };
 const T = d => live.day(Date.parse(d + 'T12:00'));
@@ -128,9 +128,9 @@ function ahead(k) {
   return sub(k, 'vooruit', 'Komende 14 dagen', sums && w.sum[7] ? `${span(w.sum[7], ' cm')}, 7 d` : '', () => `${sums ? `<div class="sums">${[3, 7, 14].map(n => (w.sum[n] ? `<div><b>${span(w.sum[n])}</b><span>cm, ${n} dagen</span></div>` : '')).join('')}</div>` : ''}
     ${b ? `<p class="best"><b>Beste dag: ${T(b.d)}.</b> ${[b.fresh >= 1 ? `Ca. ${num(about(b.fresh))} cm vers van de dag ervoor` : 'Geen verse sneeuw', b.gust < 50 ? 'weinig wind' : `windstoten tot ${num(b.gust)} km/u`, b.sun >= 1 ? `${num(b.sun)} uur zon` : 'geen zon'].join(', ')}.${b.n > 3 ? ' Dit kan nog schuiven.' : ''}</p>` : ''}
     <table class="fc">${part('Betrouwbaar', '', days.filter(x => x.n <= 3), cols)}${part('Redelijk', 'zeker', days.filter(x => x.n > 3 && x.n <= 7), cols)}${part('Alleen een trend', '', days.filter(x => x.n > 7), '<td colspan="3">max</td>')}</table>
-    <p class="small" style="margin-top:8px">Sneeuw: zo ver lopen ${w.runs} berekeningen uiteen (10 tot 90 %), het streepje is het midden. Optelling vanaf morgen.</p><p class="when">${old ? I.warn : I.time}<span>${old ? '<b style="color:var(--ink)">Verouderd</b>, nagekeken' : 'Nagekeken'} ${live.when(e.at)}<span class="bron">ECMWF via Open-Meteo</span></span></p>`);
+    <p class="small" style="margin-top:8px">Sneeuw: zo ver lopen ${w.runs} berekeningen uiteen (10 tot 90 %), het streepje is het midden. Optelling vanaf morgen.${w.elev == null ? '' : ` Geldt voor de berg: ${w.elev === live.WEER[k].berg[2] ? `${esc(live.WEER[k].berg[3])}, ` : ''}${num(w.elev)} m.`}</p><p class="when">${old ? I.warn : I.time}<span>${old ? '<b style="color:var(--ink)">Verouderd</b>, nagekeken' : 'Nagekeken'} ${live.when(e.at)}<span class="bron">ECMWF via Open-Meteo</span></span></p>`);
 }
 const DAY = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
 const station = s => `<p><b>${esc(s.n)}</b></p><p style="margin-top:4px">${num(s.e)} m: ${num(s.hs)} cm sneeuw${s.d24 != null ? `, ${s.d24 >= 0 ? '+' : '−'}${num(Math.abs(s.d24))} cm in 24 uur` : ''}${s.temp != null ? `, ${num(s.temp, 1)}°` : ''}</p>${stamp(s.t, 'avalanche.report', live.saved('stations').at, Date.now() - s.t > 12 * 3600e3, 'gemeten')}`;
-export const acts = { again, ...V.knoppen(() => draw()), info: () => go('info'), map: () => go('kaart/sneeuw'), fold(b) { const k = b.dataset.k; open = { ...open, [k]: b.getAttribute('aria-expanded') !== 'true' }; store.set('snowopen', open); draw(); } };
+export const acts = { again, weerplek(b) { W.zet(b.dataset.v); draw(); }, opkaart: b => go(`kaart/weer-${b.dataset.a}-${b.dataset.v}`), ...V.knoppen(() => draw()), info: () => go('info'), map: () => go('kaart/sneeuw'), fold(b) { const k = b.dataset.k; open = { ...open, [k]: b.getAttribute('aria-expanded') !== 'true' }; store.set('snowopen', open); draw(); } };
 export const refresh = () => el?.isConnected && el.querySelector('.page') && draw();

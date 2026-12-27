@@ -95,6 +95,7 @@ hr { border: 0; height: 2px; background: var(--soft); margin: 14px 0; }
 .areabtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side { top: calc(var(--t) + 78px); right: calc(var(--r) + 12px); display: flex; flex-direction: column; gap: 10px; }
 .side .btn { font-size: 17px; letter-spacing: 0; }
+.over.side { pointer-events: none; } .side > * { pointer-events: auto; } /* de lege ruimte naast de smalle knoppen hoort bij de kaart */
 .side .north[hidden] { display: none; }
 .btn.on { background: var(--accent); color: var(--on-accent); }
 .low { left: calc(var(--l) + 12px); right: calc(var(--r) + 12px); bottom: calc(var(--foot) - 8px); display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; pointer-events: none; }
@@ -323,7 +324,7 @@ ol.how li::before { content: counter(n); flex: none; width: 28px; height: 28px; 
 #sheet .kop { position: sticky; top: -14px; z-index: 2; margin: -14px 0 0; padding: 10px 0 6px; background: var(--paper); } #sheet.dicht .kop { margin-bottom: -14px; } #sheet .x { margin: 0 -2px 0 0; } #sheet .grip h2, .nv-plan .grip h2 { display: block; } .dicht .grip h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #sheet .grip .small { display: block; } #sheet.dicht .grip .small { display: none; }
 .duoknop { display: flex; gap: 6px; } .side { align-items: flex-end; }
 /* boven een open sneeuwpaneel of kaartje is minder plek: route en legenda even weg */
-#view:has(.snw:not(.mini):not([hidden])) .side :is([data-act=nav], [data-act=info]), body:has(#sheet:not([hidden], .dicht)) .side :is([data-act=nav], [data-act=info]) { display: none; }
+#view:has(.snw:not(.mini):not([hidden])) .side :is([data-act=nav], [data-act=info], [data-act=volgen]), body:has(#sheet:not([hidden], .dicht)) .side :is([data-act=nav], [data-act=info], [data-act=volgen]) { display: none; }
 .chip.knop { min-height: 48px; max-width: calc(100% - 132px); text-align: left; } .chip.knop svg { width: 20px; height: 20px; } .chip.knop:active { background: var(--accent); color: #0A0A0A; } .chip.knop[aria-busy=true] svg { animation: draai 1s linear infinite; } @keyframes draai { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .chip.knop[aria-busy=true] svg { animation: none; } }
 .btn.klein { flex: none; min-height: 48px; min-width: 48px; padding: 4px 10px; font-size: 14px; text-transform: none; letter-spacing: 0; border-width: 2px; box-shadow: none; margin: 0; } .btn.klein .pijl { width: 22px; height: 22px; }
@@ -373,5 +374,35 @@ body.upd-nieuw button.btn[data-act="info"]::after { content: ""; position: absol
 .bus-r { display: flex; align-items: baseline; gap: 14px; padding: 7px 0; } .bus-r .g { flex: 1; min-width: 0; } .bus-r .g b, .bus-r small { display: block; } .bus-t { flex: none; width: 72px; font: 700 21px/1.1 var(--mono); letter-spacing: -.03em; } .bus-r .g b { font: 700 16px/1.25 var(--head); } .bus-r small { font: 500 14.5px/1.3 var(--head); color: var(--muted); } .bus-r.eerst .bus-t { width: 102px; font-size: 31px; } .bus-r.eerst .g b { font-size: 19px; }
 .bus-g { padding: 16px 0 14px; border-bottom: 2px solid var(--soft); } .bus-g h3 { font-size: 19px; margin-bottom: 2px; } .bus-g > .small { margin-top: 10px; } .bus-n { margin: 6px 0; } .bus-l { margin: 8px 0 4px; } .bus-g > .btn.klein { margin-top: 8px; }
 .bus-d { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 10px 8px; margin-top: 12px; } .bus-d b, .bus-d small { display: block; } .bus-d b { font: 700 18px/1.15 var(--mono); } .bus-d small { font: 500 13px/1.3 var(--head); color: var(--muted); } .bus-d .weg { opacity: .5; }
+.rit h2 { margin-bottom: 10px; } .rit-k { display: flex; align-items: center; gap: 10px; } .rit-vv { flex: 1; min-width: 0; display: grid; gap: 8px; } .rit-k > .btn { flex: none; margin-right: 0; }
+.rit-v { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 56px; padding: 6px 8px 6px 12px; border: 2px solid var(--ink); text-align: left; } .rit-v:active { background: var(--soft); } .rit-w { flex: none; width: 42px; font: 500 14px/1.2 var(--head); color: var(--muted); } .rit-v b { flex: 1; min-width: 0; font: 700 17px/1.2 var(--head); overflow-wrap: anywhere; } .rit-v b.leeg { font-weight: 500; color: var(--muted); } .rit-v .ico { width: 20px; height: 20px; }
+.rit-u { margin-top: 14px; } .rit-t { padding: 12px 0; border-bottom: 2px solid var(--soft); } .rit-o { margin: 10px 0; } .rit .bus-g { padding-top: 10px; } .item[disabled] > * { opacity: .5; }
 .bus-m { width: calc(100% - var(--sh)); margin-top: 6px; text-transform: none; letter-spacing: 0; } #sheet .bus-m { margin-top: 12px; } .bus-b { margin-top: 14px; } .bus-s { gap: 2px; } .links.bus-s a { display: flex; align-items: center; min-height: 48px; color: inherit; font: 700 15px/1.25 var(--head); text-decoration: underline; text-underline-offset: 3px; } .bus-p { padding-top: 10px; }
 .nv-bus { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 2px solid var(--soft); } .nv-bus svg { width: 28px; height: 28px; flex: none; } .nv-bus b, .nv-bus small { display: block; } .nv-bus b { font: 700 18px/1.2 var(--head); } .nv-bus small { margin-top: 2px; font: 500 15px/1.3 var(--head); color: var(--muted); }
+
+/* volgen: de balk staat op elk scherm zolang iemand kan meekijken */
+:root.volgt { --foot: calc(var(--b) + var(--nav) + 26px + 56px); }
+#volgbalk { position: fixed; z-index: 19; left: calc(var(--l) + 12px); right: calc(var(--r) + 16px); bottom: calc(var(--b) + var(--nav) + 20px); height: 48px; display: flex; background: var(--ink); color: var(--bg); border: 2px solid var(--ink); }
+#volgbalk .g { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 10px; font-weight: 700; } #volgbalk svg { width: 26px; height: 26px; flex: none; color: var(--accent); }
+:root[data-thema=donker] #volgbalk svg { color: #0A0A0A; } #volgbalk small { margin-left: 9px; font-weight: 500; font-size: 14px; white-space: nowrap; }
+#volgbalk .uit { min-width: 72px; background: var(--accent); color: var(--on-accent); font-weight: 700; text-align: center; }
+/* navigatie en volledig scherm: alleen het oog, midden links */
+:is(.nv-on, .schoon, .terug, .deel) #volgbalk { left: calc(var(--l) + 10px); right: auto; top: 44%; bottom: auto; width: 48px; } :is(.nv-on, .schoon, .terug, .deel) #volgbalk :is(span, .uit) { display: none; }
+.volgen .veld { display: block; font-weight: 700; font-size: 15px; } .volgen .veld + .veld { margin-top: 12px; } .volgen .field { display: flex; margin-top: 6px; }
+.volgen .field { padding: 0; } .volgen .field input { padding: 0 12px; font-weight: 500; font-size: 17px; } .volgen .vrij { white-space: normal; }
+.volgstip { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--ink); }
+.volgpin { width: 0; height: 0; } .volgpin i { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; border: 3px solid #0A0A0A; box-shadow: 0 0 0 2px #FFF; }
+.volgpin { cursor: pointer; } .volgpin svg { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; } .volgpin i::after { content: ""; position: absolute; inset: -16px; }
+.volgpin span { position: absolute; top: 15px; left: 0; transform: translateX(-50%); padding: 2px 6px; background: #0A0A0A; color: #FFF; font: 700 13px/1.25 var(--head); white-space: nowrap; } .volgpin.oud i { filter: grayscale(1); } .volgpin.oud span { background: var(--yellow); color: #0A0A0A; }
+
+/* ---- Weer op de berg, in het midden en in het dal (weer.js, kaart.js) ---- */
+.sub .fold h3 { flex: 1 0 auto; } .sub .fold .val { min-width: 0; white-space: normal; } /* smalle telefoon: de waarde breekt af, nooit over de titel heen */
+.wkeus { margin: 2px 0 12px; } .wkeus small { margin-top: 3px; font-size: 14px; }
+.wplek { margin-bottom: 10px; } .wplek b { display: block; font: 700 18px/1.25 var(--head); overflow-wrap: anywhere; } .wplek .small { display: block; }
+.wkaart { width: calc(100% - var(--sh)); margin-top: 14px; text-transform: none; letter-spacing: 0; font-size: 16px; }
+.weerpin { z-index: 2; padding-bottom: 13px; cursor: pointer; } .wp-b { display: flex; max-width: 244px; background: var(--paper); color: var(--ink); border: var(--bw) solid var(--ink); box-shadow: 0 0 0 2px var(--bg); }
+.weerpin > i { position: absolute; left: 50%; bottom: 0; width: 16px; height: 16px; margin: 0 0 -5px -8px; background: var(--accent); border: 3px solid #0A0A0A; box-shadow: 0 0 0 2px #FFF; }
+.wp-g { flex: 1; min-width: 0; min-height: 54px; display: flex; align-items: center; gap: 10px; padding: 5px 8px; text-align: left; } .wp-t { flex: none; text-align: center; } .wp-t svg { display: block; width: 24px; height: 24px; margin: 0 auto; } .wp-t b { display: block; font: 700 20px/1.05 var(--head); white-space: nowrap; }
+.wp-n { min-width: 0; } .wp-n b { display: block; font: 700 16px/1.15 var(--head); overflow-wrap: anywhere; } .wp-n small { display: block; margin-top: 2px; font: 500 14px/1.2 var(--head); }
+.wp-x { flex: none; width: 48px; display: flex; align-items: center; justify-content: center; border-left: 2px solid var(--ink); } .wp-x svg { width: 20px; height: 20px; }
+.nv-on .weerpin { display: none; }

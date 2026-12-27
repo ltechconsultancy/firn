@@ -383,6 +383,50 @@ final class Note {
         return o;
     }
 
+    // ------------------------------------------------------------------ volgen
+
+    private static String eyes(int n) { return n == 0 ? "nu kijkt niemand" : n == 1 ? "1 kijkt nu" : n + " kijken nu"; }
+
+    private void unshare(boolean armed) { buttons.add(armed ? new Button("unshare", "Nog een tik") : new Button("unshare", "Volgen uit")); }
+
+    /** Er loopt niets anders: de service draait alleen om je plek te delen. */
+    static Note shared(int eyes, long until, boolean gpsOn, boolean armed, long now) {
+        Note o = new Note();
+        o.kind = WAIT;
+        o.head = "Wordt gevolgd";
+        o.big = "Wordt gevolgd";
+        if (!gpsOn) o.warn = "Gps staat uit. Zet locatie aan.";
+        o.lead = "Te zien voor wie jij het aanzette";
+        o.foot.add(eyes == 0 ? "Nu kijkt niemand" : eyes(eyes));
+        o.foot.add("Tot " + (Area.sameDay(until, now) ? clock(until) : DAYS[day(until)] + ' ' + clock(until)));
+        o.title = "Wordt gevolgd";
+        o.text = join(". ", o.warn, eyes == 0 ? "Nu kijkt niemand" : eyes(eyes), o.lead);
+        o.sBig = "Volgen";
+        o.s1 = "Wordt gevolgd";
+        o.s2 = o.warn.isEmpty() ? o.foot.get(0) : o.warn;
+        o.unshare(armed);
+        o.buttons.add(new Button("open", "Open Firn"));
+        return o;
+    }
+
+    private static int day(long t) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(t);
+        return c.get(Calendar.DAY_OF_WEEK) - 1;
+    }
+
+    /** Erbij, in elke andere melding: altijd te zien dat iemand mee kan kijken, en altijd uit te zetten. */
+    Note sharing(int eyes, boolean armed) {
+        String s = "Wordt gevolgd, " + eyes(eyes);
+        foot.add(0, s);
+        while (foot.size() > 2) foot.remove(foot.size() - 1); // deze regel is langer
+        head = head.isEmpty() ? "Wordt gevolgd" : head + ", wordt gevolgd";
+        text = join(". ", text, s);
+        if (buttons.size() > 2) buttons.remove(1); // in een pauze: Ververs kan ook in de app
+        unshare(armed);
+        return this;
+    }
+
     /** Privé op het vergrendelscherm: alleen dat Firn loopt. */
     static Note hidden(Note n) {
         Note o = new Note();

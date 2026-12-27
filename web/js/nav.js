@@ -16,9 +16,10 @@ import * as C from './kompas.js';
 import * as melding from './melding.js';
 import * as B from './bus.js';
 import * as V2 from './bussen.js';
+import * as W3 from './browser.js';
 
 const S = { mode: null, dest: null, from: null, level: 'gemiddeld', prefer: 'fast', r: null, t: null, pos: null, free: false, over: false, ...store.get('nav-pref', {}) };
-const sound = { say: true, buzz: true, ...store.get('nav-geluid', {}) };
+const sound = { say: native.has() /* op de website staat de stem uit tot je hem aanzet */, buzz: true, ...store.get('nav-geluid', {}) };
 let map, box = null, ready = null, press = 0;
 
 // ---------- spreken, trillen, metingen ----------
@@ -31,8 +32,7 @@ function say(text) {
     if (!r.ok && r.reason !== 'empty' && !mute) { mute = true; draw(); } // geen Nederlandse stem: dat staat dan in beeld, met een knop
     return;
   }
-  const v = window.speechSynthesis?.getVoices().find(x => /^nl/i.test(x.lang) && x.localService); // alleen een stem op het toestel zelf, nooit via internet
-  if (v) { speechSynthesis.cancel(); speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { voice: v, lang: v.lang })); }
+  W3.zeg(text, () => { if (!mute) { mute = true; draw(); } });
 }
 /** Voelbaar verschil (aan, uit, aan): links één keer lang, rechts twee keer kort, lift of rechtdoor één keer kort, van de route af vier keer kort. */
 const BUZZ = { links: [700], rechts: [180, 160, 180], kort: [250], af: [150, 120, 150, 120, 150, 120, 150], er: [600, 250, 600] };
@@ -41,20 +41,17 @@ function buzz(k) {
   const p = BUZZ[k] || BUZZ.kort;
   if (bridge('vibrate')) native.vibrate(p); else navigator.vibrate?.(p);
 }
-let watch = null;
 /** way: nog op weg naar het begin, dus wel metingen maar geen opname. */
 function feed(on, way) {
   if (on) {
     window.onFirnFix = fix;
     if (way && bridge('approach')) return native.approach({ lat: way.c[1], lon: way.c[0], label: way.label, until: way.until });
     if (bridge('navigate')) return native.navigate(true);
-    if (!navigator.geolocation) return { ok: false, reason: 'gps' };
-    watch ??= navigator.geolocation.watchPosition(p => fix({ t: p.timestamp, lat: p.coords.latitude, lon: p.coords.longitude, alt: p.coords.altitude, speed: p.coords.speed, acc: p.coords.accuracy, dir: p.coords.heading }), e => { if (e.code === 1) { stop(); toast('Geen toestemming voor je plek.'); } }, { enableHighAccuracy: true, maximumAge: 0 });
-    return { ok: true };
+    return W3.volg(fix, () => { stop(); toast('Geen toestemming voor je plek. Zet locatie voor Firn aan bij de instellingen van je browser.'); });
   }
   delete window.onFirnFix;
   if (bridge('navigate')) native.navigate(false);
-  if (watch != null) { navigator.geolocation.clearWatch(watch); watch = null; }
+  else W3.los();
   return { ok: true };
 }
 
@@ -200,7 +197,7 @@ function fitRoute(l = S.r?.ok ? S.r.steps : []) {
   const b = new M.ML.LngLatBounds(); for (const s of l) for (const c of s.coords) b.extend(c.slice(0, 2));
   draw(); // eerst het paneel, dan weten we hoeveel kaart er over is
   const h = $('.nv-plan', box)?.offsetHeight || 400;
-  map.fitBounds(b, { padding: { top: 130, left: 46, right: 46, bottom: h + 50 }, maxZoom: 15, bearing: 0, pitch: 0, duration: 700 });
+  map.fitBounds(b, { padding: { top: 130, left: 46, right: 46, bottom: W3.breed() ? 60 : h + 50 }, maxZoom: 15, bearing: 0, pitch: 0, duration: 700 });
 }
 
 // ---------- sluitingstijd ----------
@@ -337,7 +334,7 @@ function planHtml() {
     ${h ? `<div class="nv-hard"><span class="shield ${h.c}">${esc(two(h.num)) || I.peak}</span><span>Zwaarste stuk: ${colorOf(h.c)}, ${short(h.m)}, tot ${num(h.steep)} %</span></div>` : ''}
     ${notes(r)}<p class="nv-note soft">${statusLine(r)}</p>
     <div class="list">${r.steps.map(stepRow).join('')}</div>
-    <div style="margin-top:16px">${seg2()}</div><p class="small" style="margin-top:12px">Borden en afsluitingen op de piste gaan altijd voor.</p></div>
+    ${W3.regel(sound.say)}<div style="margin-top:16px">${seg2()}</div>${W3.deelknop(W3.routelink(S))}<p class="small" style="margin-top:12px">Borden en afsluitingen op de piste gaan altijd voor.</p></div>
     ${foot}`;
 }
 
@@ -352,7 +349,7 @@ function start(o) {
   if (!S.r?.ok) return;
   const to = goal(), way = atStart(to) ? null : entry(to), g = feed(true, way);
   S.asked = g.reason === 'permission';
-  if (g.ok === false) { feed(false); if (g.reason === 'gps_off') native.openSettings('location'); return toast({ permission: 'Geef Firn eerst toestemming voor je plek, en tik dan weer op Start.', gps_off: 'Zet eerst de locatie van je telefoon aan.', storage: 'De opslag van je telefoon is vol.' }[g.reason] || 'Navigeren kan nu niet starten. Kijk bij Opnemen wat er mist.'); }
+  if (g.ok === false) { feed(false); if (g.reason === 'gps_off') native.openSettings('location'); return toast({ permission: 'Geef Firn eerst toestemming voor je plek, en tik dan weer op Start.', gps_off: 'Zet eerst de locatie van je telefoon aan.', storage: 'De opslag van je telefoon is vol.', gps: 'Deze browser geeft geen plek door.' }[g.reason] || 'Navigeren kan nu niet starten. Kijk bij Opnemen wat er mist.'); }
   const base = S.from || S.prop && { to: S.prop.to, label: S.prop.label };
   fast = 0; bm = null;
   Object.assign(S, { base, way, busSaid: null, back: null, saved: null, k: null, from: null, prop: null, t: null, end: false, stuck: null, free: false, seen: way ? 0 : Date.now(), tried: 0, sig: sigOf(S.r), shutSaid: o?.shut || '', tightSaid: o?.tight || null, tightAt: 0, note: null, hush: !!o });
@@ -487,7 +484,7 @@ function camera(jump) {
   if (S.way) return wayCamera(jump);
   if (S.mode !== 'go' || S.free || document.hidden || !S.pos || !box?.isConnected) return;
   const H = innerHeight, a = $('.nv-top', box)?.getBoundingClientRect().bottom || 0, b = $('.nv-bot', box)?.getBoundingClientRect().top || H, off = [0, a + (b - a) * (S.end ? .5 : .66) - H / 2];
-  const q = map.project(S.pos), d = Math.hypot(q.x - innerWidth / 2, q.y - H / 2 - off[1]), g = map.getBearing(), w = S.t && !S.t.off && !S.end ? S.t.heading : g, turn = Math.abs((w - g + 540) % 360 - 180);
+  const q = map.project(S.pos), d = Math.hypot(q.x - map.getContainer().clientWidth / 2, q.y - H / 2 - off[1]), g = map.getBearing(), w = S.t && !S.t.off && !S.end ? S.t.heading : g, turn = Math.abs((w - g + 540) % 360 - 180);
   if (!jump && d < 4 && turn < 12) return;
   const soft = matchMedia('(prefers-reduced-motion: reduce)').matches;
   map.easeTo({ center: S.pos, offset: off, bearing: turn >= 12 || jump ? w : g, zoom: jump ? 14.9 : map.getZoom(), duration: soft ? 0 : jump ? 700 : Math.min(900, 80 + d * 8 + turn * 6), easing: x => x });
@@ -495,8 +492,8 @@ function camera(jump) {
 /** Aanloop: jij en het begin samen in beeld, noorden boven. Ben je buiten de kaart, dan alleen het begin. */
 function wayCamera(jump) {
   if (S.mode !== 'go' || S.free || document.hidden || !box?.isConnected) return;
-  const w = S.way, H = innerHeight, high = $('.nv-top', box)?.getBoundingClientRect().bottom || 0, low = Math.max(120, H - ($('.nv-low', box)?.getBoundingClientRect().top || H) + 24), top = Math.max(90, high + (H - high - low > 200 ? 80 : 34)), b = M.BOUNDS, inside = S.pos && S.pos[0] > b[0][0] && S.pos[0] < b[1][0] && S.pos[1] > b[0][1] && S.pos[1] < b[1][1];
-  const q = inside && map.project(S.pos), seen = !inside || q.x > 20 && q.x < innerWidth - 20 && q.y > Math.max(70, high + 14) && q.y < H - low + 10;
+  const w = S.way, H = innerHeight, high = !W3.breed() && $('.nv-top', box)?.getBoundingClientRect().bottom || 0, low = W3.breed() ? 80 : Math.max(120, H - ($('.nv-low', box)?.getBoundingClientRect().top || H) + 24), top = Math.max(90, high + (H - high - low > 200 ? 80 : 34)), b = M.BOUNDS, inside = S.pos && S.pos[0] > b[0][0] && S.pos[0] < b[1][0] && S.pos[1] > b[0][1] && S.pos[1] < b[1][1];
+  const q = inside && map.project(S.pos), seen = !inside || q.x > 20 && q.x < map.getContainer().clientWidth - 20 && q.y > Math.max(70, high + 14) && q.y < H - low + 10;
   if (!jump && seen && w.shown != null && w.d > w.shown * .6 && w.d < w.shown * 1.6) return;
   w.shown = w.d ?? 0;
   const box2 = new M.ML.LngLatBounds(w.c, w.c); if (inside) box2.extend(S.pos);
@@ -516,7 +513,7 @@ const wayArrow = (c, big) => { mine = fromMe(); const what = `<small>${mine ? (b
 const row = (n, s) => (s ? `<div class="nv-now"><span>${n}</span>${stepBadge(s)}<b>${esc(nameOf(s))}</b></div>` : '');
 /** Kaartapp met alleen het begin erin; je eigen plek geven we niet mee, die weet die app zelf. */
 const mapLink = c => `https://www.google.com/maps/dir/?api=1&destination=${c[1].toFixed(5)},${c[0].toFixed(5)}`;
-const barHtml = () => { const b = (d, icon, n, on) => `<button data-act="nav" data-do="${d}"${on == null ? '' : ` aria-pressed="${on}"`}>${icon}<span>${n}</span></button>`; return `<div class="nv-bar">${b('say', sound.say ? SPK : SPKX, sound.say ? 'Stem aan' : 'Stem uit', sound.say)}${b('buzz', sound.buzz ? BUZ : BUZX, sound.buzz ? 'Trillen aan' : 'Trillen uit', sound.buzz)}${S.r.steps.length ? b('steps', LIST, 'Stappen') : ''}<button data-kaal="1" aria-label="Schone kaart, verberg alle knoppen">${V.HIDE}<span>Schoon</span></button>${b('ask', I.x, 'Stop')}</div>`; };
+const barHtml = () => { const b = (d, icon, n, on) => `<button data-act="nav" data-do="${d}"${on == null ? '' : ` aria-pressed="${on}"`}>${icon}<span>${n}</span></button>`; return `<div class="nv-bar">${b('say', sound.say ? SPK : SPKX, sound.say ? 'Stem aan' : 'Stem uit', sound.say)}${W3.trilt() ? b('buzz', sound.buzz ? BUZ : BUZX, sound.buzz ? 'Trillen aan' : 'Trillen uit', sound.buzz) : ''}${S.r.steps.length ? b('steps', LIST, 'Stappen') : ''}<button data-kaal="1" aria-label="Schone kaart, verberg alle knoppen">${V.HIDE}<span>Schoon</span></button>${b('ask', I.x, 'Stop')}</div>`; };
 function wayHtml() {
   const { way: w, r } = S, clean = V.isClean(), big = !clean && V.isOpen('nav'), low = V.isOpen('nav-balk'), ago = S.seen ? Date.now() - S.seen : null, known = w.d != null && S.pos, [v, u] = known ? dist(w.d) : ['Gps', 'zoeken'];
   const o = resting(r), shield = w.s ? stepBadge(w.s) : badge(S.dest), far = !known || w.d > 500;
@@ -641,14 +638,14 @@ const ACT = {
     if (a.kind === 'harder') S.over = true; else S.dest = { to: a.to, label: a.kind === 'nearest' ? a.label + 'station' : a.leave, k: 'lift', sub: '' };
     if (S.mode === 'go') { Object.assign(S, { r: a.route, sig: sigOf(a.route), stuck: null, t: null }); paint(); if (S.f) fix(S.f); else draw(); } else plan(a.route);
   },
-  voice() { mute = false; native.openSettings('voice'); },
+  voice() { if (W3.web()) return W3.geenStem(); mute = false; native.openSettings('voice'); },
   look(b) { fitRoute([S.r.steps[+b.dataset.i]]); },
   follow() { S.free = false; draw(); camera(true); },
-  say() { sound.say = !sound.say; keepSound(); draw(); tell(); if (sound.say) say('Stem aan.'); }, buzz() { sound.buzz = !sound.buzz; keepSound(); draw(); buzz('kort'); },
+  say() { sound.say = !sound.say; keepSound(); draw(); tell(); if (sound.say) say('Stem aan.'); else if (W3.web()) W3.stil(); }, buzz() { sound.buzz = !sound.buzz; keepSound(); draw(); buzz('kort'); },
   steps() {
     const at = S.t?.step || 0;
     modal(`<div class="head"><h1>Stappen</h1><button class="btn sq" data-act="close" aria-label="Sluiten">${I.x}</button></div><div class="list nv-steps">${S.r.steps.slice(at).map(stepRow).join('')}</div>
-      <p class="small" style="margin-top:14px">Trillen: links één keer lang, rechts twee keer kort, lift of rechtdoor één keer kort, van de route af vier keer kort.</p><p class="small" style="margin-top:8px">Borden en afsluitingen op de piste gaan altijd voor.</p>`);
+      ${W3.trilt() ? '<p class="small" style="margin-top:14px">Trillen: links één keer lang, rechts twee keer kort, lift of rechtdoor één keer kort, van de route af vier keer kort.</p>' : ''}<p class="small" style="margin-top:8px">Borden en afsluitingen op de piste gaan altijd voor.</p>`);
   },
 };
 function again() {
@@ -656,6 +653,8 @@ function again() {
   S.over = false;
   if (S.mode === 'plan') plan();
 }
+/** Uit een gedeelde link: doel, begin en niveau liggen vast. */
+export function vanLink(d, from, level) { if (N.LEVELS[level]) S.level = level; Object.assign(S, { from, pos: null }); return to(d); }
 export const act = b => ACT[b.dataset.do]?.(b);
 /** App opnieuw gestart tijdens navigeren (o.way: nog in de aanloop, de hele dag geldig; anders hooguit 2 uur oud), of een route die voor vandaag bewaard is (o.next). Klopt alles nog, dan gaat het vanzelf verder; anders staat de route klaar. */
 export async function resume(o) {

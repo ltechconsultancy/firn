@@ -85,7 +85,7 @@ public class Sim {
     public static void flushSensor() { List<SensorEvent> l = new ArrayList<>(fifo); fifo.clear(); SensorEventListener2 s = sensorL; if (s != null) post(() -> { for (SensorEvent e : l) s.onSensorChanged(e); s.onFlushCompleted(sensor); }); }
 
     public static boolean awake() { return screenOn || system > 0 || held(); }
-    static boolean held() { for (PowerManager.WakeLock w : locks) if (w.isHeld()) return true; return false; }
+    public static boolean held() { for (PowerManager.WakeLock w : locks) if (w.isHeld()) return true; return false; }
     static boolean was = true;
     /** 20 ms verder. */
     public static void step() {

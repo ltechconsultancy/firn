@@ -1,0 +1,3 @@
+# Zelfde proef voor Java (VolgTest) en de browser (tests/volg.test.mjs): sleutel, sessie, persoon, plek, iv, tekst, blok.
+EBESExQVFhcYGRobHB0eHw	AAECAwQFBgcICQoLDA0ODw	persoon0001	n	AAECAwQFBgcICQoL	{"s":1766650000000,"la":47.21,"w":"Zoë"}	AAECAwQFBgcICQoLildn9Xosw8SEQiVn_zzRPIs7dZ0LaqnN_jy_d2PtruhWw2Ps4vdw_rXlGjUTdq62wOfDNTGDgxNg1n_BIMCLFSmte47yPuqqcDYswAh_R9c
+AQIDBAUGBwgJCgsMDQ4PEA	abcdefghijklmnopqrstuA	persoon0002	t12	CwoJCAcGBQQDAgEA	{"t":1766650000000,"a":[0,4721000,1185000,2100,43,5,-12,8,2094,51]}	CwoJCAcGBQQDAgEAcpTA4nxOlONA0pvaFctQHO0pT6jsU2TDDBHaPvNL4mIJKGUfTD46iVCKtueNnrgkeVfEH6JgB7h3tInvghJSeq40iui3zyOhCiKxkc5t6R7cqwQFG2yLVOquX0YcthLygUAj4zSBwI99ysl5GzHERxLT9R-zql7ef5jjG5Y-AtL_0gva5BoX__bntBP9yNVZ

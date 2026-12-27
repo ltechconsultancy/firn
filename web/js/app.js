@@ -8,10 +8,11 @@ import * as update from './update.js';
 import * as melding from './melding.js';
 import * as bussen from './bussen.js';
 import * as dienst from './bus.js';
+import * as volgen from './volgen.js';
 import { R, pull, tick } from './rec.js';
 
-const LAZY = { opnemen: () => import('./opnemen.js'), dagen: () => import('./dagen.js'), dag: () => import('./dagen.js'), terug: () => import('./terugkijk.js'), deel: () => import('./delen.js'), sneeuw: () => import('./sneeuw.js'), bus: () => import('./bussen.js'), toestel: () => import('./toestel.js'), melding: () => import('./meldkeuze.js'), info: () => import('./info.js') };
-const TAB = { kaart: 'kaart', opnemen: 'opnemen', toestel: 'opnemen', melding: 'kaart', dagen: 'dagen', dag: 'dagen', terug: 'dagen', deel: 'dagen', sneeuw: 'sneeuw', bus: 'kaart', info: 'kaart' };
+const LAZY = { volgen: async () => volgen, opnemen: () => import('./opnemen.js'), dagen: () => import('./dagen.js'), dag: () => import('./dagen.js'), terug: () => import('./terugkijk.js'), deel: () => import('./delen.js'), sneeuw: () => import('./sneeuw.js'), bus: () => import('./bussen.js'), toestel: () => import('./toestel.js'), melding: () => import('./meldkeuze.js'), info: () => import('./info.js') };
+const TAB = { kaart: 'kaart', opnemen: 'opnemen', toestel: 'opnemen', melding: 'kaart', dagen: 'dagen', dag: 'dagen', terug: 'dagen', deel: 'dagen', sneeuw: 'sneeuw', bus: 'kaart', info: 'kaart', volgen: 'kaart' };
 let page = kaart, clean = null, name = 'kaart', turn = 0, map;
 const view = $('#view');
 
@@ -40,7 +41,7 @@ export function closeModal() { const m = $('#modal'), was = !m.hidden; m.hidden 
 
 async function route() {
   let [n, arg, arg2] = location.hash.slice(1).split('/');
-  if (!TAB[n] || !native.has() && ['opnemen', 'dagen', 'dag', 'terug', 'deel', 'melding'].includes(n)) n = 'kaart';
+  if (!TAB[n] || !native.has() && ['opnemen', 'dagen', 'dag', 'terug', 'deel', 'melding'].includes(n) || n === 'volgen' && !native.canVolg() && !volgen.can()) n = 'kaart';
   const my = ++turn, P = n === 'kaart' ? kaart : await LAZY[n]();
   if (my !== turn) return;
   clean?.(); clean = null;
@@ -48,7 +49,7 @@ async function route() {
   name = n; page = P;
   view.innerHTML = '';
   $('#map').style.visibility = n === 'kaart' ? 'visible' : 'hidden'; // een verborgen kaart tekent niet
-  nav();
+  nav(); volgen.bar();
   clean = (n === 'dag' ? P.showDay : P.show)(view, arg, arg2);
   if (map && window.firnReady && Date.now() - asked > 9.5 * 60e3) status();
   if (n === 'kaart' && R.id) { kaart.live(); tick(true).then(() => { if (name === 'kaart') kaart.live(); }); }
@@ -67,7 +68,7 @@ window.onFirnBack = () => {
   if (closeModal()) return true;
   if (name === 'kaart') return kaart.back();
   if (page.back) { page.back(); return true; }
-  go({ dag: 'dagen', toestel: native.has() ? 'opnemen' : 'info', melding: 'info' }[name] || 'kaart');
+  go({ dag: 'dagen', toestel: native.has() ? 'opnemen' : 'info', melding: 'info', volgen: 'kaart' }[name] || 'kaart');
   return true;
 };
 window.onFirnEvent = e => { pull(); nav(); page.refresh?.(); if (name === 'kaart') kaart.live(); update.sync(); dispatchEvent(new CustomEvent('firn.android', { detail: e?.type })); };
@@ -80,11 +81,11 @@ async function status() {
   asked = Date.now();
   const got = refreshStatus(); if (name === 'kaart') kaart.draw(); // de knop zegt dat er opgehaald wordt
   if (await got && map) Map_.updateStatus(map); shown();
-  melding.weather();
+  melding.weather(); kaart.weerHalen();
 }
 /** Na de verversknop (live.refresh) de nieuwe stand op de kaart zetten. */
 addEventListener('firn.live', () => { if (applyStatus() && map) Map_.updateStatus(map); shown(); });
-function shown() { melding.areas(); if (name === 'kaart') { kaart.draw(); kaart.refreshItem(); kaart.navStatus(); } else if (name === 'sneeuw') page.refresh?.(); }
+function shown() { melding.areas(); if (name === 'kaart') { kaart.weerBij(); kaart.draw(); kaart.refreshItem(); kaart.navStatus(); } else if (name === 'sneeuw') page.refresh?.(); }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   pull(); nav(); page.refresh?.();
@@ -100,7 +101,7 @@ nav();
 update.init(); // updateknop: alleen in de Android-app
 await loadBase();
 map = Map_.createMap($('#map'), { camera: store.get('cam'), padding: 12 });
-kaart.init(map);
+kaart.init(map); volgen.init(map);
 route();
 map.once('load', () => { performance.mark('firn-kaart'); window.firnReady = true; melding.areas(); status(); bussen.start(); });
 addEventListener('firn.bus', () => { if (map) Map_.setBus(map, dienst.data(), bussen.mijn()); if (name === 'kaart') kaart.draw(); else if (name !== 'bus') page.refresh?.(); });

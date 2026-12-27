@@ -12,20 +12,29 @@ for (const a of Object.values(AREAS)) {
 }
 SOURCES.avalanche = { url: 'https://static.avalanche.report/bulletins/latest/EUREGIO_de_CAAMLv6.json', pick: pickAvalanche };
 SOURCES.stations = { url: 'https://static.avalanche.report/weather_stations/stations.geojson', pick: pickStations };
-// vaste punten op de berg, nooit de plek van de gebruiker
-export const METEO = { hintertux: [47.075, 11.67, 2660], mayrhofen: [47.165, 11.83, 2000], arena: [47.24, 12.03, 2000], hochzillertal: [47.255, 11.83, 2000], spieljoch: [47.33, 11.83, 1860] };
-const M = Object.values(METEO), col = i => M.map(m => m[i]).join(',');
+// Weerplekken: vaste punten, nooit de plek van de gebruiker. Elk punt is een liftstation: plek en hoogte uit data/lifts.geojson, nagerekend met het hoogtemodel (tests/weer.test.mjs).
+// [breedte, lengte, hoogte, naam, station]. De bergpunten staan vooraan in de aanvraag, in deze volgorde; daar rekenen ook 14 dagen, zon en de melding mee.
+export const SOORT = { berg: 'Berg', midden: 'Midden', dal: 'Dal' };
+export const WEER = {
+  hintertux: { berg: [47.06267, 11.68053, 3233, 'Gefrorene Wand', 'Bergstation Gletscherbus 3'], midden: [47.07743, 11.67059, 2600, 'Fernerhaus', 'Bergstation Gletscherbus 2'], dal: [47.10683, 11.67498, 1501, 'Hintertux', 'Dalstation Gletscherbus 1'] },
+  mayrhofen: { berg: [47.19367, 11.76387, 2468, 'Horbergjoch', 'Bergstation 8er Horbergjoch'], midden: [47.17545, 11.82934, 1789, 'Penken', 'Bergstation Penkenbahn'], dal: [47.16342, 11.86064, 646, 'Mayrhofen', 'Dalstation Penkenbahn'] },
+  arena: { berg: [47.25349, 11.97812, 2500, 'Wilde Krimml', 'Bergstation Wilde Krimml'], midden: [47.24765, 11.94144, 1736, 'Rosenalm', 'Bergstation Rosenalmbahn 2'], dal: [47.23719, 11.89944, 572, 'Zell am Ziller', 'Dalstation Rosenalmbahn 1'] },
+  hochzillertal: { berg: [47.25745, 11.80768, 2372, 'Wedelexpress', 'Bergstation 4er Wedelexpress'], midden: [47.27044, 11.84728, 1732, 'Hochzillertal III', 'Bergstation Hochzillertal III'], dal: [47.28931, 11.87275, 553, 'Kaltenbach', 'Dalstation Hochzillertal III'] },
+  spieljoch: { berg: [47.332, 11.7952, 1853, 'Spieljoch', 'Bergstation Spieljochbahn II'], midden: [47.3342, 11.81596, 1195, 'Spieljochbahn I', 'Bergstation Spieljochbahn I'], dal: [47.33894, 11.84311, 638, 'Fügen', 'Dalstation Spieljochbahn I'] },
+};
+const PUNTEN = Object.keys(SOORT).flatMap(k => Object.keys(WEER).filter(a => WEER[a][k]).map(a => [a, k])), BERG = Object.keys(WEER);
+const plekken = (l = BERG.map(a => [a, 'berg'])) => ['latitude', 'longitude', 'elevation'].map((n, i) => `${n}=${l.map(([a, k]) => WEER[a][k][i]).join(',')}`).join('&');
 SOURCES.meteo = {
-  url: `https://api.open-meteo.com/v1/forecast?latitude=${col(0)}&longitude=${col(1)}&elevation=${col(2)}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,snowfall&hourly=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,snowfall,rain,cloud_cover,visibility,freezing_level_height&daily=weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,wind_gusts_10m_max&timezone=Europe%2FVienna&forecast_days=4`,
+  url: `https://api.open-meteo.com/v1/forecast?${plekken(PUNTEN)}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,snowfall&hourly=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,snowfall,rain,showers,cloud_cover,visibility,freezing_level_height&daily=weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,wind_gusts_10m_max,rain_sum,showers_sum&timezone=Europe%2FVienna&forecast_days=4`,
   pick: pickMeteo,
 };
 
 // 14 dagen vooruit: 51 berekeningen van ECMWF naast elkaar, zodat te zien is hoe zeker het is. Eén aanvraag voor alle gebieden, hooguit elke 6 uur.
 SOURCES.vooruit = {
-  url: `https://ensemble-api.open-meteo.com/v1/ensemble?latitude=${col(0)}&longitude=${col(1)}&elevation=${col(2)}&models=ecmwf_ifs025_ensemble&daily=snowfall_sum,temperature_2m_max,temperature_2m_min,wind_gusts_10m_max&timezone=Europe%2FVienna&forecast_days=15`,
+  url: `https://ensemble-api.open-meteo.com/v1/ensemble?${plekken()}&models=ecmwf_ifs025_ensemble&daily=snowfall_sum,temperature_2m_max,temperature_2m_min,wind_gusts_10m_max&timezone=Europe%2FVienna&forecast_days=15`,
   pick: pickVooruit, every: 6 * HOUR,
 };
-SOURCES.zon = { url: `https://api.open-meteo.com/v1/forecast?latitude=${col(0)}&longitude=${col(1)}&elevation=${col(2)}&daily=sunshine_duration&timezone=Europe%2FVienna&forecast_days=8`, pick: pickZon, every: 6 * HOUR };
+SOURCES.zon = { url: `https://api.open-meteo.com/v1/forecast?${plekken()}&daily=sunshine_duration&timezone=Europe%2FVienna&forecast_days=8`, pick: pickZon, every: 6 * HOUR };
 
 const vol = {}; // past het niet meer in de opslag, dan geldt het antwoord zolang de app open is
 /** Bewaard antwoord: { at: moment van ophalen (ms), data } of null. */
@@ -234,19 +243,35 @@ export function pickDetails(j) {
   const m = l => Object.fromEntries((l || []).map(x => [x.id, [x.status, x.name, x.ref && x.ref.length < 4 ? x.ref : null]]));
   return { t: Date.parse(j.fetched_at) || null, lifts: m(j.lifts), slopes: m(j.slopes) };
 }
+const som = (a, b) => (a == null ? null : a + (b ?? 0)); // regen en buien staan bij de bron apart
+/** { gebied: weer op de berg, met daarin midden: en dal: }. Zo blijft een oud bewaard antwoord (alleen de berg) gewoon werken, ook voor de melding. */
 export function pickMeteo(j) {
   const o = {};
   (Array.isArray(j) ? j : [j]).forEach((x, i) => {
-    const h = x.hourly, now = x.current.time.slice(0, 13), k = Math.max(0, h.time.findIndex(t => t.slice(0, 13) === now));
-    o[Object.keys(METEO)[i]] = {
+    if (!PUNTEN[i]) return;
+    const [a, soort] = PUNTEN[i], h = x.hourly, now = x.current.time.slice(0, 13), k = Math.max(0, h.time.findIndex(t => t.slice(0, 13) === now));
+    const w = {
       time: x.current.time, off: x.utc_offset_seconds, temp: x.current.temperature_2m, code: x.current.weather_code, wind: x.current.wind_speed_10m, gust: x.current.wind_gusts_10m,
       zero: h.freezing_level_height?.[k] ?? null, elev: x.elevation,
       byHour: pickHours(h, k),
-      days: x.daily.time.map((d, q) => [d, x.daily.weather_code[q], x.daily.temperature_2m_min[q], x.daily.temperature_2m_max[q], x.daily.snowfall_sum[q], x.daily.wind_gusts_10m_max[q]]),
+      days: x.daily.time.map((d, q) => [d, x.daily.weather_code[q], x.daily.temperature_2m_min[q], x.daily.temperature_2m_max[q], x.daily.snowfall_sum[q], x.daily.wind_gusts_10m_max[q], som(x.daily.rain_sum?.[q], x.daily.showers_sum?.[q])]),
     };
+    if (soort === 'berg') o[a] = w; else if (o[a]) o[a][soort] = w;
   });
   return o;
 }
+/**
+ * Het weer op één plek: { a, k, w, e: hoogte, n: naam, st: station, at: [lengte, breedte] }, of null. Een oud bewaard antwoord gold voor een ander punt: dan geen naam en geen plek, alleen de hoogte.
+ */
+export function weather(a, k = 'berg', d = saved('meteo')?.data) {
+  const p = WEER[a]?.[k], w = k === 'berg' ? d?.[a] : d?.[a]?.[k];
+  return !p || w?.temp == null ? null : { a, k, w, e: w.elev, ...(Math.round(w.elev) === p[2] ? { n: p[3], st: p[4], at: [p[1], p[0]] } : { n: '', st: '', at: null }) };
+}
+/** Alle plekken van een gebied waar we weer van hebben, van boven naar beneden. Zonder gebied: alles. */
+export function weathers(a) { const d = saved('meteo')?.data; return d ? (a ? [a] : BERG).flatMap(x => Object.keys(SOORT).map(k => weather(x, k, d))).filter(Boolean) : []; }
+/** Tijdstip waar de getallen voor gelden (ms), en of dat te lang geleden is om nog te tonen. */
+export const weatherAt = w => Date.parse(w.time + 'Z') - w.off * 1000;
+export const weatherOld = (w, now = Date.now()) => now - weatherAt(w) > 6 * HOUR;
 /**
  * Komende 72 uur vanaf het lopende uur. Kolom 13:00 = 13:00 tot 14:00. Neerslag en windstoten geeft Open-Meteo over het uur vóór het tijdstip:
  * die staan dus één plek verder in de lijst. Ontbreekt er iets, dan null.
@@ -254,7 +279,7 @@ export function pickMeteo(j) {
 export function pickHours(h, k, n = 72) {
   if (!h.wind_gusts_10m) return null; // bewaard antwoord van vóór 0.2
   const len = Math.max(0, Math.min(n, h.time.length - k)), at = (a, o = 0) => [...Array(len)].map((_, i) => h[a]?.[k + i + o] ?? null);
-  return { from: h.time[k], temp: at('temperature_2m'), code: at('weather_code'), wind: at('wind_speed_10m'), gust: at('wind_gusts_10m', 1), snow: at('snowfall', 1), rain: at('rain', 1), cloud: at('cloud_cover'), vis: at('visibility'), zero: at('freezing_level_height') };
+  return { from: h.time[k], temp: at('temperature_2m'), code: at('weather_code'), wind: at('wind_speed_10m'), gust: at('wind_gusts_10m', 1), snow: at('snowfall', 1), rain: at('rain', 1).map((v, i) => som(v, h.showers?.[k + i + 1])), cloud: at('cloud_cover'), vis: at('visibility'), zero: at('freezing_level_height') };
 }
 /** Waarde waar een deel q van de berekeningen onder zit. */
 export function quant(a, q) { const s = a.filter(v => v != null).sort((x, y) => x - y); if (!s.length) return null; const i = (s.length - 1) * q, f = Math.floor(i); return s[f] + (s[Math.min(s.length - 1, f + 1)] - s[f]) * (i - f); }
@@ -265,15 +290,15 @@ export function pickVooruit(j) {
     const d = x.daily, set = n => Object.keys(d).filter(k => k === n || k.startsWith(n + '_member')).map(k => d[k]), S = set('snowfall_sum'), at = (m, q, k) => r(quant(m.map(a => a[k]), q));
     const lo = set('temperature_2m_min'), hi = set('temperature_2m_max'), g = set('wind_gusts_10m_max');
     const sum = n => { const t = S.map(a => a.slice(1, n + 1)).filter(a => a.length === n && a.every(v => v != null)).map(a => a.reduce((p, v) => p + v, 0)); return t.length ? [r(quant(t, .1)), r(quant(t, .5)), r(quant(t, .9))] : null; };
-    o[Object.keys(METEO)[i]] = {
-      off: x.utc_offset_seconds, runs: S.length, from: d.time[1], sum: { 3: sum(3), 7: sum(7), 14: sum(14) },
+    o[BERG[i]] = {
+      off: x.utc_offset_seconds, elev: x.elevation ?? null, runs: S.length, from: d.time[1], sum: { 3: sum(3), 7: sum(7), 14: sum(14) },
       days: d.time.map((t, k) => ({ d: t, snow: [at(S, .1, k), at(S, .5, k), at(S, .9, k)], min: at(lo, .5, k), max: at(hi, .5, k), maxr: [at(hi, .1, k), at(hi, .9, k)], gust: at(g, .5, k) })).filter(q => q.snow[1] != null),
     };
   });
   return o;
 }
 /** Uren zon per dag: { gebied: { '2026-12-26': 7.5 } }. */
-export function pickZon(j) { return Object.fromEntries((Array.isArray(j) ? j : [j]).map((x, i) => [Object.keys(METEO)[i], Object.fromEntries(x.daily.time.map((d, k) => [d, x.daily.sunshine_duration[k] == null ? null : +(x.daily.sunshine_duration[k] / 3600).toFixed(1)]))])); }
+export function pickZon(j) { return Object.fromEntries((Array.isArray(j) ? j : [j]).map((x, i) => [BERG[i], Object.fromEntries(x.daily.time.map((d, k) => [d, x.daily.sunshine_duration[k] == null ? null : +(x.daily.sunshine_duration[k] / 3600).toFixed(1)]))])); }
 /** Beste skidag in de komende week: verse sneeuw van de dag ervoor, weinig wind, zon. Verder weg dan 7 dagen is niets te zeggen. */
 export function bestDay(days, today) {
   let best = null;

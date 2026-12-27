@@ -9,6 +9,7 @@ const MIME = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript',
 const CSP = "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'";
 export const NOW = Date.parse('2026-12-25T10:20:00+01:00'); // vlak na de bewaarde live data
 export const NOON = Date.parse('2026-12-25T12:32:00+01:00'); // bij de middagdata: sneeuwkaart, weer per uur, stations
+// meteo.json (ook in middag/): 15 weerplekken, op 27-12-2026 opgehaald voor 25 t/m 28 december; 'current' is daar het uur 10 en 12 uit dezelfde reeks.
 export const DEVICE = {
   model: 'Xiaomi 15T', android: '15', perm: { location: true, notify: true }, battery: { pct: 78, charging: false, unrestricted: true }, storageFreeMb: 143360,
   recorder: { mode: 'gewoon', why: 'scherm', proven: true, off: false, bundledPct: 82 },

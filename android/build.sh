@@ -4,8 +4,8 @@
 set -eu
 cd "$(dirname "$0")"
 
-VERSION_NAME="0.3.6"
-VERSION_CODE="10"
+VERSION_NAME="0.3.10"
+VERSION_CODE="14"
 MIN_SDK=29
 TARGET_SDK=35
 COMPILE_SDK=36   # voor Live Updates; de regels van Android 15 (TARGET_SDK) blijven gelden
@@ -37,9 +37,18 @@ case "$UPDATE_URL" in
   *) echo "STOP: het update-adres moet met https:// beginnen" >&2; exit 1 ;;
 esac
 
+# De server voor volgen en de groep (volg/), alleen het adres zelf. Ontbreekt dit bestand, dan heeft de app geen vaste server en kan de gebruiker er zelf een invullen.
+VOLG_URL=""
+if [ -f signing/volg-url ]; then VOLG_URL=$(tr -d ' \t\r\n' < signing/volg-url); VOLG_URL=${VOLG_URL%/}; VOLG_URL=${VOLG_URL%/volg}; fi
+case "$VOLG_URL" in
+  *[\"\\#?]*) echo "STOP: vreemde tekens in het volgadres" >&2; exit 1 ;;
+  ""|https://?*) ;;
+  *) echo "STOP: het volgadres moet met https:// beginnen" >&2; exit 1 ;;
+esac
+
 cat > build/gen/nl/ltechconsultancy/firn/BuildInfo.java <<JAVA
 package nl.ltechconsultancy.firn;
-final class BuildInfo { static final String VERSION = "$VERSION_NAME"; static final String UPDATE_URL = "$UPDATE_URL"; }
+final class BuildInfo { static final String VERSION = "$VERSION_NAME"; static final String UPDATE_URL = "$UPDATE_URL"; static final String VOLG_URL = "$VOLG_URL"; }
 JAVA
 
 echo "== web"

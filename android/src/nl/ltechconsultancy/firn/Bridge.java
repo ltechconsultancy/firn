@@ -242,6 +242,73 @@ final class Bridge {
         return OK;
     }
 
+    // ------------------------------------------------------------------ volgen
+
+    /** {server, fixed, ended, erasing, groep: {base, id, key, p, s, name}, deel: {...}, on: {link, me, owner, name, until, made, eyes, people, failing, ok, asleep, speed, stats, track}}. deel = je plek voor de groep, on = de losse link. */
+    @JavascriptInterface public String volg() {
+        if (!a.pageOk) return "{}";
+        try {
+            return Volgen.json(a).toString();
+        } catch (JSONException | RuntimeException e) {
+            Log.w(Rec.TAG, "volg", e);
+            return "{}";
+        }
+    }
+
+    /** {name, until, speed, stats, track, open, link, groep}. link = meedoen met die van een ander, groep = voor de groep. reason: server | link | toegang | asleep | name | time | permission | gps_off | service. */
+    @JavascriptInterface public String volgStart(String json) {
+        if (!a.pageOk || json == null) return FAIL;
+        String reason;
+        try {
+            reason = Volgen.start(a, new JSONObject(json));
+        } catch (JSONException | RuntimeException e) {
+            return FAIL;
+        }
+        if ("permission".equals(reason)) a.runOnUiThread(a::askLocation);
+        if (reason == null) a.runOnUiThread(a::askNotificationsOnce);
+        return result(reason);
+    }
+
+    /** which: link | groep, leeg = allebei. */
+    @JavascriptInterface public String volgStop(String which) {
+        if (!a.pageOk) return FAIL;
+        Volgen.stop(a, which);
+        return OK;
+    }
+
+    /** {base, id, key, p, s, name}: dit toestel zit in de groep. Zet het delen niet aan. */
+    @JavascriptInterface public String groepIn(String json) {
+        try {
+            return a.pageOk && json != null && Volgen.groupIn(a, new JSONObject(json)) ? OK : FAIL;
+        } catch (JSONException e) {
+            return FAIL;
+        }
+    }
+
+    @JavascriptInterface public String groepUit() {
+        if (!a.pageOk) return FAIL;
+        Volgen.groupOut(a);
+        return OK;
+    }
+
+    /** Uitnodiging waarmee de app geopend is, één keer. De pagina vraagt eerst of het mag. */
+    @JavascriptInterface public String groepLink() { return a.pageOk ? a.invite() : ""; }
+
+    /** Verder met delen na een herstart van de telefoon. */
+    @JavascriptInterface public String volgOn() { return a.pageOk ? result(Volgen.wake(a)) : FAIL; }
+
+    /** Gelezen dat het delen klaar is. */
+    @JavascriptInterface public String volgSeen() {
+        if (a.pageOk) Volgen.seen(a);
+        return OK;
+    }
+
+    /** Eigen server, alleen als deze build er geen heeft. Leeg = weg. */
+    @JavascriptInterface public String volgServer(String url) { return a.pageOk && Volgen.setServer(a, url) ? OK : FAIL; }
+
+    /** Gewone tekst naar het deelmenu. */
+    @JavascriptInterface public String shareText(String text) { return a.pageOk && a.shareText(text) ? OK : FAIL; }
+
     // ------------------------------------------------------------------ liftstatus vaker
 
     /** Openbare liftpagina ophalen (lijst in Bron). Daarna window.onFirnPage({key,ok,status}); de tekst staat dan op /bron/<key>. reason: key | wacht. */

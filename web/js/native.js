@@ -32,6 +32,22 @@ export const say = text => J(() => N().say(String(text)), { ok: false, reason: '
 /** Zoals navigator.vibrate: 200 of [aan, uit, aan]. */
 export const vibrate = p => J(() => N().vibrate(JSON.stringify(p)), { ok: false });
 
+// Volgen (volgen.js, Volgen.java). volg(): { server, fixed, ended, erasing, on: { link, me, owner, name, until, made, eyes, people, failing, ok, asleep, ... } }.
+export const canVolg = () => has() && !!N().volg;
+export const volg = () => (canVolg() ? J(() => N().volg(), {}) : {});
+/** reason: server | link | name | time | permission | gps_off | service. */
+export const volgStart = o => J(() => N().volgStart(JSON.stringify(o)), { ok: false, reason: 'fout' });
+/** k: link | groep, leeg = allebei. */
+export const volgStop = (k = '') => J(() => N().volgStop(k), { ok: false });
+export const groepIn = o => J(() => N().groepIn(JSON.stringify(o)), { ok: false });
+export const groepUit = () => J(() => N().groepUit(), { ok: false });
+/** Uitnodiging waarmee de app geopend is; één keer. */
+export const groepLink = () => { try { return (canVolg() && N().groepLink()) || ''; } catch { return ''; } };
+export const volgOn = () => J(() => N().volgOn(), { ok: false, reason: 'fout' });
+export const volgSeen = () => J(() => N().volgSeen(), { ok: false });
+export const volgServer = url => J(() => N().volgServer(String(url)), { ok: false });
+export const shareText = t => J(() => N().shareText(String(t)), { ok: false });
+
 // De doorlopende melding (melding.js, meldkeuze.js). Android tekent hem, ook met de app dicht.
 export const canNote = () => has() && !!N().noteAreas;
 export const note = text => J(() => N().note(text), { ok: false });

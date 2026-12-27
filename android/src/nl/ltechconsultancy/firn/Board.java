@@ -14,6 +14,8 @@ final class Board {
         boolean pause, canPause, gpsOn = true;
         long startedAt;              // 0 = er loopt geen opname
         long since, rest;            // begin van de pauze; tot dan rust Automatisch
+        boolean auto = true;         // staat Automatisch aan? Zo niet, en loopt er niets, dan loopt de service alleen om je plek te delen
+        Volg[] share = {};           // leeg = niemand kan je volgen
         double lat = Double.NaN, lon = Double.NaN;
     }
 
@@ -45,6 +47,19 @@ final class Board {
 
     /** Welke stand is het, en wat staat er dan in. goal = begin van de route waar je heen onderweg bent, of null. */
     Note note(Now n, String goal, boolean map, long now) {
+        if (n.share.length == 0) return plain(n, goal, map, now);
+        boolean sure = armed("unshare", now);
+        int eyes = 0;
+        long until = 0;
+        for (Volg v : n.share) {
+            eyes += v.eyes;
+            until = Math.max(until, v.until);
+        }
+        if (nav == null && goal == null && n.startedAt == 0 && !n.auto) return Note.shared(eyes, until, n.gpsOn, sure, now);
+        return plain(n, goal, map, now).sharing(eyes, sure);
+    }
+
+    private Note plain(Now n, String goal, boolean map, long now) {
         Nav v = nav;
         if (v == null && goal != null) v = Nav.waiting(goal);
         Day d = n.day;

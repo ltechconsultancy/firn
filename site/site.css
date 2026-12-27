@@ -1,0 +1,60 @@
+/* Alleen op de website: Firn op tablet en computer, en de hoogte met de adresbalk van een telefoon erbij. De telefoon zelf blijft app.css. */
+#sheet { max-height: 56dvh; } .nv-plan, .nv-top { max-height: 62dvh; }
+.lagen-sneeuw #sheet { max-height: calc(100dvh - var(--foot) - var(--snh, 110px) - var(--t) - 156px); }
+.br-deel { width: calc(100% - var(--sh)); margin-top: 10px; min-height: 50px; font-size: 16px; text-transform: none; letter-spacing: 0; } .br-deel svg { width: 20px; height: 20px; }
+#zijvak, #zoomknop { display: none; }
+#sitevak h2 + p { margin-top: 6px; } #sitevak .btn { margin-top: 12px; text-transform: none; letter-spacing: 0; font-size: 17px; min-height: 56px; } #sitevak .bar { margin: 14px 0 2px; }
+
+@media (hover: hover) {
+  button, a, label, [role=button], [data-klap], input[type=range] { cursor: pointer; } input[type=text] { cursor: text; }
+  .item:hover, .grp button:hover:not([aria-pressed=true]), #nav button:hover:not([aria-current]), .tiles button:hover:not([aria-pressed=true]) { background: var(--soft); }
+  .btn:hover:not(.pri, .on, [aria-pressed=true], [disabled]) { background: var(--soft); }
+  .page, .nv-body, #modal, #sheet, .hrs, #zijvak { scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+}
+
+/* tablet: zelfde indeling als een telefoon, maar niets uitgerekt */
+@media (min-width: 600px) {
+  .top, #sheet, .snw, .nv-plan, .nv-top, .nv-low, #nav { right: auto; width: 460px; }
+  .side { top: calc(var(--t) + 8px); }
+  #toast { right: auto; max-width: 460px; }
+  #view > .page, #modal:not(.ask) { padding-left: max(calc(var(--l) + 16px), calc(50% - 330px)); padding-right: max(calc(var(--r) + 16px), calc(50% - 330px)); }
+  #modal.ask { align-items: center; justify-content: center; } #modal.ask .card { max-width: 460px; }
+}
+
+/* computer: links een paneel met zoeken, Sneeuw, kaartje, lagen en route, rechts de kaart */
+@media (min-width: 900px) and (min-height: 500px) {
+  body { --zij: clamp(372px, 29vw, 430px); --rand: 14px; --kop: calc(var(--t) + 156px); --nav: 54px; --foot: 14px; }
+  body.schoon { --zij: 0px; }
+  #map { left: var(--zij); visibility: visible !important; }
+  #view { right: auto; width: var(--zij); background: var(--bg); border-right: var(--bw) solid var(--ink); pointer-events: auto; }
+  .schoon #view { border: 0; background: none; pointer-events: none; }
+  .strip, .page::before, .page::after, #modal::before, #modal::after { display: none !important; }
+  #nav { top: calc(var(--t) + 14px); bottom: auto; left: var(--rand); width: calc(var(--zij) - 34px); }
+  #nav button { flex-direction: row; gap: 9px; font-size: 16px; } #nav svg { width: 22px; height: 22px; }
+  .top { top: calc(var(--t) + 84px); left: var(--rand); right: 13px; width: auto; }
+  #view > .page { top: calc(var(--t) + 78px); padding: 14px 18px 24px var(--rand); }
+  #sheet, .lagen-sneeuw #sheet { top: var(--kop); left: 0; bottom: 0; width: calc(var(--zij) - var(--bw)); max-height: none; padding: 14px var(--rand); border-width: var(--bw) 0 0; box-shadow: none; }
+  #sheet.dicht { bottom: auto; }
+  #modal:not(.ask) { right: auto; width: calc(var(--zij) - var(--bw)); padding: 14px 18px 24px var(--rand); }
+  .side { position: fixed; top: calc(var(--t) + 14px); right: var(--rand); }
+  .side > :is([data-act=nav], [data-act=info]) { display: none !important; } /* staan in het paneel */
+  .lagen-sneeuw .side > .btn:not([hidden]) { display: inline-flex; } .lagen-sneeuw .side > .tweed { display: flex; }
+  .low, .snw { position: fixed; left: calc(var(--zij) + var(--rand)); bottom: var(--rand); } .low { right: var(--rand); } .snw { width: 420px; }
+  .chip.knop { max-width: 460px; }
+  #toast { left: calc(var(--zij) + var(--rand)); bottom: 84px; }
+  /* onderweg */
+  .nv-plan { inset: 0; width: auto; max-height: none; border: 0; box-shadow: none; background: var(--bg); padding: 18px var(--rand); } .nv-plan.dicht { bottom: auto; }
+  .nv-plan .osm { position: fixed; right: var(--rand); bottom: var(--rand); }
+  .nv-top { top: calc(var(--t) + 14px); left: var(--rand); right: 18px; width: auto; max-height: calc(100% - 220px); }
+  .nv-low { left: var(--rand); right: 18px; bottom: 16px; width: auto; }
+  .nv-mid { position: fixed; left: calc(var(--zij) + var(--rand)); right: var(--rand); bottom: var(--rand); margin: 0; pointer-events: none; }
+  .schoon .nv-top { position: fixed; right: auto; width: 420px; }
+  /* leeg paneel: wat je hier kunt doen */
+  #zijvak { display: block; position: fixed; z-index: 2; left: 0; top: var(--kop); bottom: 0; width: calc(var(--zij) - var(--bw)); padding: 6px 18px 20px var(--rand); overflow-y: auto; }
+  :is(.nv-on, .schoon) #zijvak, body:has(#sheet:not([hidden]), #view > .page) #zijvak { display: none; }
+  #zijvak .choice { min-height: 58px; margin-bottom: 8px; justify-content: flex-start; font-size: 17px; } #zijvak h2 { margin: 18px 0 4px; } #zijvak .item { min-height: 56px; }
+  #zijvak .zv-t { margin-top: 18px; }
+  #zoomknop { display: flex; flex-direction: column; position: fixed; z-index: 3; right: calc(var(--rand) + var(--sh)); bottom: 62px; background: var(--paper); border: var(--bw) solid var(--ink); box-shadow: var(--sh) var(--sh) 0 var(--ink); }
+  #zoomknop button { width: 48px; height: 46px; display: flex; align-items: center; justify-content: center; } #zoomknop button + button { border-top: 2px solid var(--ink); } #zoomknop svg { width: 22px; height: 22px; }
+  .schoon #zoomknop { display: none; } .nv-on #zoomknop { bottom: 128px; }
+}

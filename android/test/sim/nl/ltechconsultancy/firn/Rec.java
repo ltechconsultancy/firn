@@ -34,6 +34,16 @@ final class Rec {
     static void logBattery(Context c, String id, long s) { battLines++; }
     static String batchNever(Context c) { return never; }
     static void batchResult(Context c, String m, boolean p, boolean f) { result = m; proven = p; failed = f; }
+    // volgen: de zender zelf is echt, het verkeer gaat naar 'net' (null = geen bereik, antwoord na een halve seconde)
+    interface Net { String[] post(String what, String body); }
+    static Volg volg, volg2; static Net net; static int asked, tries; static String ended = ""; static boolean boom;
+    static Volg[] volg(Context c) { if (boom) throw new IllegalStateException("sim"); return volg == null ? volg2 == null ? new Volg[0] : new Volg[]{volg2} : volg2 == null ? new Volg[]{volg} : new Volg[]{volg2, volg}; }
+    static void volgOver(Context c, Volg v, String why) { ended = why; if (v == volg) volg = null; else volg2 = null; }
+    static void volgStuck(Context c) { broken++; }
+    static void volgSend(Context c, Volg v, Volg.Ask a, Volg.Done done) {
+        tries++; android.os.PowerManager.WakeLock w = c.getSystemService(android.os.PowerManager.class).newWakeLock(1, "volgen"); w.acquire(40_000);
+        new android.os.Handler(null).postDelayed(() -> { String[] r = net == null ? null : net.post(a.what, a.body); done.done(r == null ? 0 : Integer.parseInt(r[0]), r == null ? "" : r[1]); w.release(); }, 500);
+    }
     static NotificationManager notificationManager(Context c) { return c.getSystemService(NotificationManager.class); }
     static String km(double m) { return String.format("%.1f km", m / 1000); }
 }

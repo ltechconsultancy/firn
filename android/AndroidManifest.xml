@@ -54,6 +54,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- knop "Ik heb de Firn-app" op de uitnodigingspagina: firn://in?l=<link>. De app vraagt eerst of je in de groep wilt -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="firn" android:host="in" />
+            </intent-filter>
         </activity>
 
         <service

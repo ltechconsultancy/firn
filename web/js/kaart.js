@@ -1,8 +1,9 @@
 // Scherm Kaart: bediening over de kaart, info bij een tik, zoeken, gebiedskeuze.
-import { $, esc, I, km, num, fig, statusTag, store, toast, liftIcon, againBtn, themeRow } from './ui.js';
+import { $, esc, I, km, num, fig, statusTag, store, toast, liftIcon, againBtn, themeRow, put } from './ui.js';
 import { AREAS, DIFF, LIFT, bare } from './names.js';
 import { D, facts, searchItems, search } from './data.js';
-import { when, fresh, refresh, look, loading, opening, openText, sameDay } from './live.js';
+import { when, fresh, refresh, look, loading, opening, openText, sameDay, load, weather, weathers, weatherAt, weatherOld, SOORT } from './live.js';
+import * as T from './weer.js';
 import * as M from './map.js';
 import { go, modal, closeModal } from './app.js';
 import * as native from './native.js';
@@ -12,6 +13,8 @@ import * as K from './klap.js';
 import * as W from './kompas.js';
 import * as V from './bussen.js';
 import * as B from './bus.js';
+import * as G from './volgen.js';
+import * as Web from './browser.js';
 
 let map, el, d3 = false, watch = null, me = null, pos = null, vague = 0, follow = false, drawn = {}, paused = false, area = store.get('area');
 const PAD = { top: 150, bottom: 150, left: 34, right: 60 };
@@ -21,9 +24,10 @@ export function init(m) {
   map.on('click', e => {
     if (nav?.isOpen()) return;
     if (K.isClean()) return snowing() ? void snow.tap(e) : undefined; // schone kaart: geen kaartjes
+    const w = map.getLayer('weer') && M.pick(map, e.point)?.properties; if (w?.k === 'weer') return weerkaartje(w.a, w.p);
     if (snowing()) return hide() || snow.tap(e); // op de sneeuwkaart geeft een tik de waarde
     const l = M.picks(map, e.point), f = l[0];
-    if (!f) return hide();
+    if (!f) return hide() || pinWeg();
     if (l.length > 1) return choose(l.map(x => x.properties));
     if (f.properties.k === 'halte') return halte(f.properties.id);
     if (f.properties.k === 'food') return spot(f.properties.n, 'Hut of restaurant', 'food', f.geometry.coordinates);
@@ -65,7 +69,7 @@ async function snowOn(stand) {
 function snowOff() { if (snow?.close()) { if (location.hash.startsWith('#kaart/')) history.replaceState(null, '', '#kaart'); if (shown) draw(); } }
 addEventListener('firn.snow', snowOff);
 /** Terugknop: eerst het kaartje, dan de waarde, dan de sneeuwkaart. */
-export function back() { if (K.clean(false)) return true; if (nav?.back() || hide()) return true; if (!snowing()) return false; if (!snow.dismiss()) snowOff(); return true; }
+export function back() { if (K.clean(false)) return true; if (nav?.back() || hide() || pinWeg()) return true; if (!snowing()) return false; if (!snow.dismiss()) snowOff(); return true; }
 // ---------- navigatie ----------
 /** Navigatie zit in een los bestand dat pas geladen wordt als je een route wilt. */
 let nav = null, resumed = false;
@@ -81,8 +85,10 @@ export const vagueness = () => vague;
 /** Navigatie neemt de kaart over: geen kaartje, geen volgen, geen sneeuwkaart. */
 export function quiet(on) { follow = false; stopLoc(); paused = false; if (!on) unMe(); snowOff(); hide(); live(true); }
 const NAVI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M5 21V12h13 M13 6l6 6-6 6"/></svg>';
-const bring = (id = '') => `<button class="btn big pri" style="margin-top:12px;min-height:58px;font-size:17px" data-act="nav" data-do="here" data-id="${id}">${NAVI}Breng me hierheen</button>`;
 let here = null;
+const bring = (id = '') => `<button class="btn big pri" style="margin-top:12px;min-height:58px;font-size:17px" data-act="nav" data-do="here" data-id="${id}">${NAVI}Breng me hierheen</button>${Web.deelknop(id ? Web.kaartlink(id) : Web.puntlink(here))}`;
+/** Iemand die zijn plek deelt (volgen.js): kaartje met een route ernaartoe. */
+export const person = (name, sub, at) => spot(name, sub, 'loc', at);
 /** Hut of dorp van het open kaartje. */
 export const spotNow = () => here;
 
@@ -94,10 +100,13 @@ export function show(root, arg) {
   K.cleanInfo(kept);
   draw();
   if (arg === 'sneeuw') snowOn();
+  G.mapOpen(true, arg?.startsWith('volg-') ? arg.slice(5) : '');
   if (arg?.startsWith('halte-')) V.start().then(b => { const h = b && B.halte(arg.slice(6)); if (h && shown) { map.jumpTo({ center: h.p, zoom: Math.max(map.getZoom(), 14.4) }); halte(h.id); } });
+  if (arg?.startsWith('weer-')) toonWeer(...arg.slice(5).split('-'));
+  if (arg && !/^(sneeuw$|volg-|halte-|weer-)/.test(arg)) { resumed = true; Web.openLink(arg, { open: id => openItem(id, true), spot(...a) { map.jumpTo({ center: a[3], zoom: 14.2 }); spot(...a); }, nav: withNav }); }
   if (!resumed) { resumed = true; wake(true); }
   sight();
-  return () => { K.clean(false); nav?.leave(); shown = false; sight(); snowOff(); map.stop(); stopLoc(); paused = false; hide(); };
+  return () => { G.mapOpen(false); K.clean(false); nav?.leave(); shown = false; sight(); snowOff(); map.stop(); stopLoc(); paused = false; hide(); pinWeg(); };
 }
 /** Liep er een navigatie, of ligt er een route klaar voor vandaag? next = opening waarvoor hij bewaard is, way = nog op weg naar het begin. */
 function wake(first) {
@@ -105,6 +114,8 @@ function wake(first) {
   if (!o || !shown || nav?.isOpen()) return;
   if (o.next ? sameDay(o.next, now) : first && (o.way ? sameDay(o.at, now) : now - o.at < 2 * 3600e3)) withNav().then(n => shown && !n.isOpen() && n.resume(o)); else if (o.next && now > o.next) store.del('nav'); // voor een andere dag
 }
+/** Ligt er op dit punt iets om op te tikken? Voor de muis op een computer. */
+export const raak = p => !snowing() && M.picks(map, p).length > 0;
 export function draw() {
   if (!el || !$('.top', el) && el.children.length) return;
   const z = look(area), note = told && told.area === area && Date.now() - told.at < 5 * 60e3 && !(z.at > told.at) ? told.text : '';
@@ -124,6 +135,7 @@ export function draw() {
       <button class="tweed" data-act="d3" aria-pressed="${d3}" aria-label="3D-kaart"><span>2D</span><span>3D</span></button>
       <button class="btn sq ${follow ? 'on' : ''}" data-act="loc" aria-pressed="${follow}" aria-label="${follow ? 'Stop met volgen' : 'Volg mijn plek'}">${I.loc}</button>
       <button class="btn sq ${snowing() ? 'on' : ''}" data-act="layers" aria-label="Kaartlagen${snowing() ? ', sneeuwkaart staat aan' : ''}">${LAYERS}</button>
+      ${G.can() ? `<button class="btn sq" data-act="volgen" aria-label="Laat me volgen">${G.EYE}</button>` : ''}
       <button class="btn sq" data-act="info" aria-label="Legenda en bronnen">${I.info}</button>
       <button class="btn sq north" data-act="north" aria-label="Kaart naar het noorden" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 L16.5 12 H7.5 Z" fill="#E5202B" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/><path d="M12 22.5 L7.5 12 H16.5 Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/></svg></button>` : ''}
     </div>
@@ -135,7 +147,7 @@ export function draw() {
 }
 let shownLook = '';
 /** Elke minuut: sluitingstijd voorbij, dag om, te oud geworden? Alleen dan opnieuw tekenen. */
-export function minute() { const z = look(area); if (shown && z.kop + z.sub + V.chip(pos && !vague ? pos : null) !== shownLook) { draw(); refreshItem(); } if (stop && !$('#sheet').hidden) halte(stop, true); }
+export function minute() { const z = look(area); weerBij(); if (shown && z.kop + z.sub + V.chip(pos && !vague ? pos : null) !== shownLook) { draw(); refreshItem(); } if (stop && !$('#sheet').hidden) halte(stop, true); }
 const osm = () => K.source(map);
 /** Wat op de schone kaart blijft staan: bron, opname, en bij de sneeuwkaart het tijdstip. */
 function kept() {
@@ -170,13 +182,13 @@ function compass() {
 
 const LAYERS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z M3.5 12.5L12 17l8.5-4.5 M3.5 16.5L12 21l8.5-4.5"/></svg>';
 export const acts = {
-  nav: b => withNav().then(n => n.act(b)), ...V.knoppen(() => { if (stop) halte(stop, true); }),
+  nav: b => withNav().then(n => n.act(b)), ...Web.acts, ...V.knoppen(() => { if (stop) halte(stop, true); }),
   busopen(b) { const h = B.halte(b.dataset.id); map.easeTo({ center: h.p, zoom: Math.max(map.getZoom(), 14.4), duration: 600 }); halte(h.id); },
   fresh: freshen,
   layers() { K.set('lagen', true); panel(); },
   base: b => change({ base: b.dataset.v }), colors: b => change({ colors: b.dataset.v }), route: b => change({ route: b.dataset.v }), flip: b => change({ [b.dataset.v]: b.getAttribute('aria-checked') !== 'true' }),
   snow() { hide(); snowOn(); },
-  hide, info: () => go('info'),
+  hide, info: () => go('info'), volgen: () => go('volgen'),
   d3() { terrain(!d3); draw(); },
   north() { map.easeTo({ bearing: 0, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400 }); }, // midden, zoom en 3D blijven staan
   loc: locate,
@@ -214,7 +226,7 @@ function terrain(on) {
 // ---------- lagen ----------
 const SW = { auto: ['linear-gradient(135deg,#F3F7FB 50%,#1D242B 50%)', '#DB1F26'], winter: ['#E4EDF5', '#0B6BD3'], nacht: ['#1D242B', '#2F8DF5'], contrast: ['#FFFFFF', '#0A0A0A'], lijnen: ['repeating-radial-gradient(circle at 20% 110%,#F3F7FB 0 5px,#8A5A2B 5px 6px)', '#DB1F26'], sat: ['radial-gradient(circle at 30% 40%,#5C7350 0 30%,#3E5237 31% 60%,#7D8468 61%)', '#F0222B'] };
 const CO = { std: ['#0B6BD3', '#DB1F26', '#0A0A0A'], blind: ['#0072B2', '#D55E00', '#0A0A0A'], steil: L.GRADE.map(x => x[1]) };
-const ON = [['steep', 'Steilheid', 'Terrein van 30 graden en meer'], ['status', 'Open en dicht', 'Dichte liften en pisten herkenbaar'], ['huts', "Hutten en wc's", ''], ['names', 'Namen', 'Bergen, dorpen en liften'], ['bus', 'Bussen en trein', 'Lijnen en haltes in het dal'], ['tracks', 'Mijn sporen', 'Al je dagen over elkaar']];
+const ON = [['steep', 'Steilheid', 'Terrein van 30 graden en meer'], ['status', 'Open en dicht', 'Dichte liften en pisten herkenbaar'], ['huts', "Hutten en wc's", ''], ['names', 'Namen', 'Bergen, dorpen en liften'], ['bus', 'Bussen en trein', 'Lijnen en haltes in het dal'], ['weer', 'Weer', 'Verwachting op de berg en in het dal'], ['tracks', 'Mijn sporen', 'Al je dagen over elkaar']];
 function panel() {
   const l = map.firnLook, sc = $('#sheet .lagen') ? $('#sheet').scrollTop : 0;
   hide();
@@ -233,6 +245,7 @@ async function change(d) {
   if (d.steep && snowing()) { snowOff(); toast('Sneeuwkaart is dicht: hooguit één kleurvlak tegelijk.'); }
   L.save(l);
   await M.setLook(map, l, R.state.recording ? R.id : null);
+  if (d.weer) weerHalen();
   if (!shown) return;
   if (open) panel();
   draw();
@@ -243,6 +256,7 @@ function scales() {
   const h = [l.steep ? bar('Terrein', L.STEEP, '°', '<small>Indicatie uit het hoogtemodel, geen lawineadvies.</small>') : '', l.colors === 'steil' ? bar('Piste', L.GRADE, '%') : '',
     l.colors === 'blind' ? `<div class="sc"><span><i class="ln" style="background:${CO.blind[0]}"></i>blauw <i class="ln" style="background:linear-gradient(90deg,#fff 0 60%,transparent 0) 0 50%/10px 2px repeat-x ${CO.blind[1]}"></i>rood <i class="ln" style="background:radial-gradient(circle,#fff 0 1.5px,transparent 2px) 0 50%/8px 100% repeat-x ${CO.blind[2]}"></i>zwart</span></div>` : '',
     l.tracks ? '<div class="sc"><b>Mijn sporen</b><span>' + [[.2, '1 keer'], [.49, 'vaker'], [.74, 'vaak']].map(([f, n]) => `<i style="background:${L.blend(L.heat(), f)}"></i>${n}`).join(' ') + '</span></div>' : '',
+    l.weer ? weerSchaal() : '',
     l.base === 'sat' && (L.sat.missed || !navigator.onLine) ? `<div class="sc"><b>${I.warn}Satelliet: geen internet</b><small>Alleen stukken die je eerder bekeek.</small></div>` : ''].join('');
   if (!h) return '';
   const on = K.isOpen('schaal');
@@ -254,7 +268,7 @@ addEventListener('online', () => { if (map?.firnLook.base === 'sat' && L.sat.mis
 // ---------- info bij piste of lift ----------
 let sel = null, openId = null;
 /** Nieuwe status binnen terwijl het kaartje open staat. */
-export const refreshItem = () => { if (openId && !$('#sheet').hidden) openItem(openId); };
+export const refreshItem = () => { if ($('#sheet').hidden) return; if (openId) openItem(openId); else if (wk) weerkaartje(...wk, true); };
 /** Blad over de kaart. De kop is de greep: dicht blijft alleen die regel over. */
 function card(key, head, body) {
   const s = $('#sheet'), on = K.isOpen(key);
@@ -272,7 +286,7 @@ function halte(id, stay) {
   if (!B.halte(id)) return;
   const top = stay ? $('#sheet').scrollTop : 0, k = V.kaartje(id); if (!stay) { hide(); K.set('halte', true); }
   if (!K.isOpen('halte')) return;
-  stop = id; card('halte', k.kop, k.body); $('#sheet').scrollTop = top;
+  stop = id; card('halte', k.kop, k.body + Web.deelknop('halte-' + id)); $('#sheet').scrollTop = top;
 }
 /** Meer dan één piste of lift onder de vinger: kort lijstje in plaats van gokken. */
 function choose(l) {
@@ -283,7 +297,7 @@ function choose(l) {
 export function hide() {
   const s = $('#sheet'), was = !s.hidden;
   s.hidden = true; if (el) $(snowing() ? '.snw' : '.low', el)?.removeAttribute('hidden');
-  openId = null; stop = null;
+  openId = null; stop = null; wk = null;
   if (sel) { M.select(map, null, []); sel = null; }
   share();
   return was;
@@ -308,8 +322,58 @@ export function openItem(id, move) {
   if (move) {
     const b = new M.ML.LngLatBounds();
     for (const i of x.ids) { const c = D.byId[i].geometry.coordinates; for (const q of D.byId[i].geometry.type === 'Polygon' ? c[0] : c) b.extend(q.slice(0, 2)); }
-    map.fitBounds(b, { padding: { ...PAD, bottom: K.isOpen('kaartje') ? 330 : 190 }, maxZoom: 14.6, duration: 700 });
+    map.fitBounds(b, { padding: { ...PAD, bottom: Web.breed() ? 60 : K.isOpen('kaartje') ? 330 : 190 }, maxZoom: 14.6, duration: 700 });
   }
+}
+
+// ---------- weer ----------
+let pin = null, wk = null; // pin = het grote merkteken { a, k, m }, wk = het open kaartje [gebied, plek]
+/** Alleen als er weer op de kaart staat. Hoe vaak er echt iets opgehaald wordt bewaakt live.js: hooguit één keer per uur, samen met Sneeuw. */
+export async function weerHalen() { if (map.firnLook?.weer || pin) { await load('meteo'); weerBij(); if (shown && map.firnLook?.weer) draw(); } }
+/** Nieuwe of te oud geworden gegevens: labels, merkteken en kaartje bijwerken. */
+export function weerBij() {
+  if (map?.firnLook?.weer) M.updateWeather(map, pin ? `${pin.a}-${pin.k}` : '');
+  if (pin) merk();
+}
+function weerSchaal() {
+  const l = weathers().filter(p => p.at), v = l.filter(p => !weatherOld(p.w));
+  return `<div class="sc"><b>${v.length ? 'Weer' : `${I.warn}Weer: ${l.length ? 'te oud' : 'nog niet binnen'}`}</b><small>${v.length ? `Verwachting voor ${when(weatherAt(v[0].w))}, geen meting. Tik op een label.` : navigator.onLine ? 'Firn haalt het hooguit één keer per uur op.' : 'Geen internet.'}</small></div>`;
+}
+/** Vanaf Sneeuw: naar de plek toe, met een groot merkteken. */
+async function toonWeer(a, k) {
+  await load('meteo');
+  if (!shown) return;
+  const p = weather(a, k); if (!p?.at) return toast('Van deze plek is nog geen weer binnen.');
+  follow = false; pinWeg(true); pin = { a, k };
+  map.jumpTo({ center: p.at, zoom: Math.max(12.6, Math.min(14, map.getZoom())) }); map.panBy([26, -10], { duration: 0 }); // vrij van de knoppen rechts
+  merk(); weerBij(); draw();
+}
+function merk() {
+  const p = weather(pin.a, pin.k); if (!p?.at) return pinWeg();
+  if (!pin.m) {
+    const d = Object.assign(document.createElement('div'), { className: 'weerpin' });
+    d.addEventListener('click', e => { e.stopPropagation(); if (K.isClean()) return; if (e.target.closest('.wp-x')) pinWeg(); else weerkaartje(p.a, p.k); });
+    pin.m = new M.ML.Marker({ element: d, anchor: 'bottom' }).setLngLat(p.at).addTo(map);
+  }
+  const old = weatherOld(p.w), [t, ic] = T.WX(p.w.code);
+  put(pin.m.getElement(), `<div class="wp-b"><button class="wp-g" aria-label="${esc(p.n)}, ${num(p.e)} m, ${old ? 'weer is te oud' : `${T.graad(p.w)}, ${t}`}. Tik voor meer">${old ? '' : `<span class="wp-t">${ic}<b>${T.graad(p.w)}</b></span>`}<span class="wp-n"><b>${esc(p.n)}</b><small>${num(p.e)} m${old ? ', weer te oud' : ''}</small></span></button><button class="wp-x" aria-label="Merkteken weg">${I.x}</button></div><i></i>`);
+}
+/** stil = er komt meteen een ander merkteken. */
+function pinWeg(stil) {
+  if (!pin) return false;
+  pin.m?.remove(); pin = null; weerBij();
+  if (!stil && location.hash.startsWith('#kaart/weer-')) history.replaceState(null, '', '#kaart');
+  return true;
+}
+/** Kaartje met het weer op deze plek. stay = alleen de inhoud vernieuwen. */
+function weerkaartje(a, k, stay) {
+  const p = weather(a, k); if (!p) return;
+  const t = weatherAt(p.w), old = weatherOld(p.w), top = stay ? $('#sheet').scrollTop : 0;
+  if (!stay) { hide(); K.set('kaartje', true); }
+  wk = [a, k];
+  card('kaartje', `<span class="shield lift">${T.WX(p.w.code)[1]}</span><span class="g"><h2>${esc(p.n)}</h2><span class="small">${AREAS[a].n} ${SOORT[k].toLowerCase()}, ${num(p.e)} m</span></span>`, `${T.nu(p)}${T.dagen(p)}
+    <p class="small" style="margin-top:10px">${esc(p.st)}. ${T.SOM}</p><p class="when">${old ? I.warn : I.time}<span>${old ? 'Verouderd, stand' : 'Stand'} ${when(t)}<span class="bron">Open-Meteo</span></span></p>`);
+  $('#sheet').scrollTop = top;
 }
 
 // ---------- zoeken ----------

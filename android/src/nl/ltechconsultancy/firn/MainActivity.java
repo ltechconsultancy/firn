@@ -439,6 +439,15 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ stoppen uit de melding
 
+    private volatile String invite;
+
+    /** De uitnodiging waarmee de app geopend is, één keer. */
+    String invite() {
+        String s = invite;
+        invite = null;
+        return s == null || s.length() > 500 ? "" : s;
+    }
+
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         stopRequest(intent);
@@ -446,6 +455,11 @@ public class MainActivity extends Activity {
 
     private void stopRequest(Intent i) {
         if (i == null) return;
+        if (Intent.ACTION_VIEW.equals(i.getAction()) && i.getData() != null && "firn".equals(i.getData().getScheme()) && "in".equals(i.getData().getHost())) {
+            invite = i.getData().getQueryParameter("l"); // van buiten: de pagina controleert hem en vraagt of het mag
+            i.setData(null);
+            Rec.changed();
+        }
         askStop |= i.getBooleanExtra(EXTRA_STOP, false);
         askGoOn |= i.getBooleanExtra(EXTRA_GO_ON, false);
         if (i.getBooleanExtra(EXTRA_DAY, false)) openDay = Rec.day(this);
@@ -641,6 +655,14 @@ public class MainActivity extends Activity {
         send.setClipData(ClipData.newRawUri(name, uri));
         Intent chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         runOnUiThread(() -> startSafely(chooser));
+        return true;
+    }
+
+    /** Tekst (de volglink) via het gewone deelmenu. */
+    boolean shareText(String text) {
+        if (text == null || text.isEmpty()) return false;
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        runOnUiThread(() -> startSafely(Intent.createChooser(send, null)));
         return true;
     }
 }

@@ -1,0 +1,27 @@
+services:
+  volg:
+    build: .
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      DATA: /data
+      PROXY: "1"        # achter een proxy die X-Forwarded-For zet; anders "0"
+      SITE_DIR: /site   # gemaakt met site/bouw.sh
+      OPEN_DIR: /open   # updates van de app, in een map met een lange geheime naam
+      BEHEER_HASH: ${BEHEER_HASH:-}   # node beheer.mjs https://jouw.adres
+    expose:
+      - "8080"
+    volumes:
+      - volg-data:/data
+      - ${SITE:-./site}:/site:ro
+      - ${OPEN:-./open}:/open:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options: { max-size: 1m, max-file: "2" }
+
+volumes:
+  volg-data:

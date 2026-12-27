@@ -2,14 +2,15 @@
 import * as ML from '../vendor/maplibre-gl.mjs';
 import { D } from './data.js';
 import { AREAS } from './names.js';
-import { resort, fresh } from './live.js';
+import { resort, fresh, weathers, weatherOld } from './live.js';
+import { WX, TEKENS, graad } from './weer.js';
 import { lines, BAND, meters, slice } from './lanes.js';
 import * as L_ from './lagen.js';
 
 const abs = p => new URL(p, document.baseURI).href;
 ML.setWorkerUrl(abs('vendor/maplibre-gl-worker.mjs'));
 export { ML };
-import { isDark } from './ui.js';
+import { isDark, I } from './ui.js';
 export { isDark };
 const FONT = ['Noto Sans Medium'];
 export const BOUNDS = [[11.60, 47.02], [12.20, 47.42]];
@@ -114,6 +115,8 @@ function style(theme, plain, look) {
     { id: 'shutr', type: 'symbol', source: 'lanes', filter: ['all', bshut, ['>', ['coalesce', ['get', 'len'], 0], 250]], minzoom: 13.8, layout: { 'symbol-placement': 'line-center', 'icon-image': 'shut', 'icon-size': .85, 'icon-rotation-alignment': 'viewport', 'icon-padding': 0 } },
     // een laag per kleur: MapLibre plakt lijnen met hetzelfde nummer aan elkaar en gaf een rood stuk dan een zwart bordje
     ...['route', 'blauw', 'rood', 'zwart'].map(k => ({ id: 'numb-' + k, type: 'symbol', source: 'numbs', filter: ['all', ['==', ['get', 'c'], k], ['!=', ['get', 'num'], ''], ['<=', ['length', ['get', 'num']], 4]], minzoom: 11.6, layout: { 'symbol-placement': 'line', 'symbol-spacing': 170, 'text-font': FONT, 'text-field': ['get', 'num'], 'text-size': Z(12, 10.5, 15, 14), 'icon-image': 'sh-' + k, 'icon-text-fit': 'both', 'icon-text-fit-padding': [1.5, 4, 1.5, 4], 'text-rotation-alignment': 'viewport', 'icon-rotation-alignment': 'viewport', 'text-pitch-alignment': 'viewport', 'icon-pitch-alignment': 'viewport', 'text-padding': 5, 'icon-padding': 4, 'symbol-sort-key': ['-', 0, ['coalesce', ['get', 'len'], 0]] }, paint: { 'text-color': '#FFFFFF' } })),
+    // weer: teken en temperatuur, onder de gebiedsnamen. Past er een niet, dan valt die weg: eerst het midden, dan het dal.
+    ...(O.weer ? [{ id: 'weer', type: 'symbol', source: 'weer', layout: { 'text-font': FONT, 'text-field': ['format', ['image', ['get', 'i']], { 'vertical-align': 'center' }, ' ', {}, ['get', 't'], { 'vertical-align': 'center' }], 'text-size': 15, 'icon-image': 'label', 'icon-text-fit': 'both', 'icon-text-fit-padding': [3, 6, 4, 5], 'symbol-sort-key': ['get', 'r'], 'text-padding': 3, 'icon-padding': 3 }, paint: { 'text-color': dark ? '#F4F7FA' : '#0A0A0A' } }] : []),
     { id: 'area', type: 'symbol', source: 'areas', maxzoom: 11.2, layout: { 'text-font': FONT, 'text-field': ['format', ['get', 'n'], { 'font-scale': 1.12 }, ['case', ['has', 'sub'], ['concat', '\n', ['get', 'sub']], ''], { 'font-scale': .88 }], 'text-size': Z(9, 12, 10.5, 14), 'icon-image': 'label', 'icon-text-fit': 'both', 'icon-text-fit-padding': [4, 7, 5, 7], 'text-allow-overlap': true, 'icon-allow-overlap': true, 'text-line-height': 1.25 }, paint: { 'text-color': dark ? '#F4F7FA' : '#0A0A0A' } },
   );
   const off = new Set([...(isSat ? ['wood', 'glacier', 'town', 'hill', 'river', 'water', 'road0', 'road', 'rail', 'edge'] : []), ...(theme === 'contrast' ? ['hill', 'wood', 'edge'] : []), ...(O.names === false ? ['peak', 'place', 'liftn'] : []), ...(O.huts === false ? ['food', 'wc'] : [])]);
@@ -131,6 +134,7 @@ function style(theme, plain, look) {
       vlak: { type: 'geojson', data: areasOf(), tolerance: .3 },
       lanes: { type: 'geojson', data: laneData(grade), tolerance: .3 }, liftl: { type: 'geojson', data: lines(D.lanes.lift), tolerance: .3 }, bridge: { type: 'geojson', data: grade ? fc([]) : lines(D.lanes.bridge), tolerance: .2 }, numbs: { type: 'geojson', data: lines(D.lanes.num), tolerance: .5 },
       ...(O.bus && !plain ? { bus: { type: 'geojson', data: extra.bus?.l || fc([]), tolerance: .3 }, halte: { type: 'geojson', data: extra.bus?.h || fc([]) } } : {}),
+      ...(O.weer && !plain ? { weer: { type: 'geojson', data: weerData() } } : {}),
       edge: { type: 'geojson', data: edge() }, ends: { type: 'geojson', data: ends() }, areas: { type: 'geojson', data: areas() },
     },
     sky: { 'sky-color': c.sky, 'horizon-color': c.fog, 'fog-color': c.fog, 'fog-ground-blend': .75, 'horizon-fog-blend': .8, 'sky-horizon-blend': .7 },
@@ -157,6 +161,14 @@ const areas = () => fc(Object.entries(AREAS).map(([a, o]) => {
   return pt(LABEL[a], { a, n: o.n, ...(ok ? { sub: `${e.lifts.open} van ${e.lifts.total} liften open` } : {}) });
 }));
 
+let gepind = ''; // deze plek heeft al een groot merkteken (kaart.js)
+/** Alle weerplekken met verse gegevens. Is alles te oud, dan staat er niets: dat zegt de legenda dan. Streepje: de min van num() zit niet in het lettertype van de kaart. */
+const weerData = () => fc(weathers().filter(p => p.at && !weatherOld(p.w) && `${p.a}-${p.k}` !== gepind).map(p => pt(p.at, { k: 'weer', a: p.a, p: p.k, i: 'wx-' + WX(p.w.code)[2], t: graad(p.w).replace('−', '–'), r: { berg: 0, dal: 1, midden: 2 }[p.k] })));
+export function updateWeather(map, pin = '') {
+  gepind = pin; const s = map.getSource('weer'), d = weerData(), sig = JSON.stringify(d);
+  if (s && s.sig !== sig) { s.setData(d); s.sig = sig; } // elke minuut gevraagd: alleen tekenen als er iets verandert
+}
+
 // ---------- tekens op de kaart ----------
 function icons(map) {
   const R = 3, theme = map.firnTheme, dark = theme === 'dark', c = pal(theme, map.firnLook);
@@ -170,6 +182,11 @@ function icons(map) {
   for (const k of ['blauw', 'rood', 'zwart', 'route'])
     add('sh-' + k, 16, 16, g => box(g, 16, 16, c[k], '#FFFFFF', 1.5), { stretchX: [[9, 39]], stretchY: [[9, 39]], content: [6, 6, 42, 42] });
   add('label', 24, 24, g => { g.fillStyle = dark ? '#FAFAFA' : '#0A0A0A'; g.fillRect(3, 3, 21, 21); g.fillRect(0, 0, 21, 21); g.fillStyle = dark ? '#121212' : '#FFFFFF'; g.fillRect(2, 2, 17, 17); }, { stretchX: [[12, 48]], stretchY: [[12, 48]], content: [6, 6, 57, 57] });
+  for (const t of TEKENS) add('wx-' + t, 20, 20, g => { // dezelfde tekens als op Sneeuw
+    g.scale(20 / 24, 20 / 24); g.strokeStyle = dark ? '#F4F7FA' : '#0A0A0A'; g.lineWidth = 2.6; g.lineCap = 'square';
+    for (const m of I[t].matchAll(/<path d="([^"]+)"/g)) g.stroke(new Path2D(m[1]));
+    for (const m of I[t].matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)) { g.beginPath(); g.arc(+m[1], +m[2], +m[3], 0, 7); g.stroke(); }
+  });
   add('shut', 18, 18, g => { box(g, 18, 18, dark ? '#0A0A0A' : '#FFFFFF', dark ? '#FFFFFF' : '#0A0A0A', 1.8); g.strokeStyle = dark ? '#FFFFFF' : '#0A0A0A'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(5, 5); g.lineTo(13, 13); g.moveTo(13, 5); g.lineTo(5, 13); g.stroke(); });
   add('arrow', 14, 14, g => { g.strokeStyle = '#FFFFFF'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(5, 3.5); g.lineTo(9, 7); g.lineTo(5, 10.5); g.stroke(); });
   add('peak', 12, 11, g => { g.fillStyle = c.halo; g.beginPath(); g.moveTo(6, 0); g.lineTo(12, 11); g.lineTo(0, 11); g.fill(); g.fillStyle = c.dim; g.beginPath(); g.moveTo(6, 2.6); g.lineTo(10, 9.8); g.lineTo(2, 9.8); g.fill(); });
@@ -265,8 +282,8 @@ export function navWay(map, a, b) {
 }
 /** Wat ligt er onder de vinger? Eerst precies, dan steeds ruimer (handschoenen). */
 export function pick(map, p) {
-  const layers = [['haltem', 'halte', 'halted'], ['food'], ['numb-zwart', 'numb-rood', 'numb-blauw', 'numb-route', 'liftn', 'lift', 'liftx', 'run', 'runx'], ['poly']];
-  for (const r of [3, 9, 17, 24]) for (const l of r > 9 ? layers.slice(0, 3) : layers) {
+  const layers = [['weer'], ['haltem', 'halte', 'halted'], ['food'], ['numb-zwart', 'numb-rood', 'numb-blauw', 'numb-route', 'liftn', 'lift', 'liftx', 'run', 'runx'], ['poly']];
+  for (const r of [3, 9, 17, 24]) for (const l of r > 9 ? layers.slice(0, -1) : layers) {
     const f = map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: l.filter(q => map.getLayer(q)) });
     if (f.length) return f[0];
   }
@@ -274,7 +291,7 @@ export function pick(map, p) {
 }
 /** Alles wat er onder de vinger ligt, elke piste of lift één keer. Tik je precies op een nummer of naam, dan is dat hem. */
 export function picks(map, p) {
-  const f = pick(map, p); if (!f || f.properties.k === 'food' || f.properties.k === 'halte' || f.layer.id === 'poly') return f ? [f] : [];
+  const f = pick(map, p); if (!f || f.properties.k === 'weer' || f.properties.k === 'food' || f.properties.k === 'halte' || f.layer.id === 'poly') return f ? [f] : [];
   const q = (r, l) => map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: l.filter(x => map.getLayer(x)) });
   const l = q(4, ['numb-zwart', 'numb-rood', 'numb-blauw', 'numb-route', 'liftn']); if (l.length) return [l[0]];
   const out = new Map();

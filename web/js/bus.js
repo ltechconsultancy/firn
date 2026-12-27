@@ -81,6 +81,28 @@ export function richtingen(id) {
   }
   return out.filter(r => r.l.length);
 }
+// ---------- mijn rit: van een plek naar een plek. Een plek is een halte of een heel skigebied. ----------
+/** -> { id, n, gebied } of null als die plek niet (meer) bestaat. gebied: ligt hij bij de lift van dat skigebied. */
+export function plaats(x) {
+  if (!B || typeof x !== 'string') return null;
+  if (Object.hasOwn(GEBIED, x)) return { id: x, n: WAAR[x], gebied: x, heel: true };
+  const h = Object.hasOwn(byId, x) && byId[x]; return h ? { id: x, n: h.n, gebied: h.lift || null, trein: h.trein } : null;
+}
+/** Een skigebied met maar één dalstation: die halte en dat skigebied zijn hetzelfde. */
+export const alsGebied = x => Object.keys(GEBIED).find(g => GEBIED[g].length === 1 && GEBIED[g][0] === x) || x;
+const stops = x => (Object.hasOwn(GEBIED, x) ? GEBIED[x] : [x]);
+/** Lijnen die ergens in het seizoen rechtstreeks van a naar b gaan. Leeg = overstappen. Zelfde regel als tussen(). */
+export function rechtstreeks(a, b) {
+  const V = I(stops(a)), N = I(stops(b)).filter(q => !V.includes(q)), out = new Set();
+  if (N.length) for (const x of B.diensten) if (!out.has(x.l)) for (const g of x.g) { const i = g.s.findIndex(q => V.includes(q)); if (i >= 0 && (g.s.slice(i + 1).some(q => N.includes(q)) || g.na?.some(q => N.includes(q)))) { out.add(x.l); break; } }
+  return [...out];
+}
+/** De rit als richting, zodat straks() en het scherm hem kennen. null = er gaat niets rechtstreeks. */
+export function rit(van, naar) {
+  const a = plaats(van), b = plaats(naar), l = a && b ? rechtstreeks(van, naar) : []; if (!l.length) return null;
+  const soort = b.gebied && !a.gebied ? 'heen' : a.gebied && !b.gebied ? 'terug' : 'lijn';
+  return { key: `rit-${van}-${naar}`, rit: true, soort, gebied: soort === 'lijn' ? null : a.gebied || b.gebied, l, titel: `${a.n} naar ${b.n}`, trips: (now, p) => tussen(stops(van), stops(naar), now, p) };
+}
 /** Vanaf nu: de volgende ritten van vandaag, de laatste, en als het voor vandaag klaar is die van morgen. */
 export function straks(r, now = Date.now()) {
   const m = tirol(now).m, all = r.trips(now, 0), next = all.filter(x => x.dep >= m), morgen = next.length ? null : r.trips(now, 1)[0] || null;

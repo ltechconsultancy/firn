@@ -35,7 +35,7 @@ import java.util.Locale;
 /** Opnamestand en alles wat activity, service en receiver delen. */
 final class Rec {
     static final String TAG = "firn";
-    static final int NID_REC = 1, NID_BROKEN = 2, NID_DAY = 3, NID_DEMO = 4;
+    static final int NID_REC = 1, NID_BROKEN = 2, NID_DAY = 3, NID_DEMO = 4, NID_VOLG = 5;
     /** Het oude kanaal "opname" stond op stil en klein; dat kan een app later niet meer verhogen. */
     private static final String CH_OLD = "opname", CH_REC = "live", CH_BROKEN = "onderbroken", CH_DAY = "dag";
     private static final String KEY_ID = "active";
@@ -111,14 +111,20 @@ final class Rec {
     }
 
     /** Heeft de service niets meer te doen, dan weg ermee. */
-    private static void idle(Context c) {
+    static void idle(Context c) {
         MAIN.post(() -> {
             RecorderService s = RecorderService.instance;
-            if (s == null || goal != null || activeId(c) != null) return;
+            if (s == null || goal != null || activeId(c) != null || volg(c).length > 0) return;
             if (auto(c)) s.note(true);
             else s.shutdown();
         });
     }
+
+    /** Wordt je plek gedeeld? Leeg = nee. */
+    static Volg[] volg(Context c) { return Volgen.active(c); }
+    static void volgOver(Context c, Volg v, String why) { Volgen.over(c, v, why); }
+    static void volgStuck(Context c) { Volgen.showAsleep(c); }
+    static void volgSend(Context c, Volg v, Volg.Ask a, Volg.Done done) { Volgen.send(c, v, a, done); }
 
     static void fix(Location l) {
         if (navigating && fixes != null) MAIN.post(() -> {
@@ -241,7 +247,7 @@ final class Rec {
             MAIN.post(() -> {
                 RecorderService s = RecorderService.instance;
                 if (s == null) return;
-                if (activeId(c) == null && !auto(c) && goal == null) s.shutdown();
+                if (activeId(c) == null && !auto(c) && goal == null && volg(c).length == 0) s.shutdown();
                 else s.autoChanged(false);
             });
         }
@@ -385,7 +391,7 @@ final class Rec {
         MAIN.post(() -> {
             RecorderService r = RecorderService.instance;
             if (r == null || activeId(c) != null) return;
-            if (auto(c) || goal != null) r.autoChanged(true); // morgen weer
+            if (auto(c) || goal != null || volg(c).length > 0) r.autoChanged(true); // morgen weer
             else r.shutdown();
         });
         changed();
@@ -409,6 +415,7 @@ final class Rec {
 
     /** Bij het openen van de app: loopt er een opname die (bijna) stilligt, of staat Automatisch stil, dan de service (opnieuw) starten. */
     static void resume(Context c) {
+        Volgen.resume(c);
         String id = activeId(c);
         if (id == null && !auto(c)) return;
         RecorderService s = RecorderService.instance;
@@ -722,6 +729,14 @@ final class Rec {
             case "resume":
                 if (s != null) s.pause(act.equals("pause"));
                 break;
+            case "unshare":
+                if (!board.tap(act, now())) {
+                    note(true);
+                    MAIN.postDelayed(() -> note(true), Board.ARMED_MS + 100);
+                    return;
+                }
+                Volgen.stop(c);
+                break;
             case "again":
                 Refresher.start(c, board.place, true);
                 break;
@@ -744,6 +759,7 @@ final class Rec {
     }
 
     static String noteChannel() { return CH_REC; }
+    static String noteBroken() { return CH_BROKEN; }
 
     // ------------------------------------------------------------------ waakhond
 

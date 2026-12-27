@@ -144,6 +144,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
                 wayLock.acquire(60_000);
                 toPage(l, SystemClock.elapsedRealtime());
                 way();
+                share();
             }
         }
         @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
@@ -156,9 +157,34 @@ public class RecorderService extends Service implements LocationListener, Sensor
             if (thread == null) return;
             if (way != null) way.tick(SystemClock.elapsedRealtime());
             way();
+            share();
         }
     };
     private final Runnable wayTimer = wayAlarm::onAlarm;
+
+    // ---- volgen: je plek delen (Volg zegt hoe vaak). Mag de opname nooit raken: alles gaat door share() en vangt zijn eigen fouten
+    private long shareGps;                     // 0 = uit, anders om de zoveel ms een meting
+    private long shareAt;
+    private boolean hush, shareBad;
+    private final LocationListener shareFix = new LocationListener() {
+        @Override public void onLocationChanged(Location l) {
+            synchronized (lock) {
+                if (thread == null || shareGps == 0) return;
+                shared(l, SystemClock.elapsedRealtime());
+                share();
+            }
+        }
+        @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
+        @Override public void onProviderEnabled(String provider) {}
+        @Override public void onProviderDisabled(String provider) {}
+    };
+    private final AlarmManager.OnAlarmListener shareAlarm = () -> {
+        synchronized (lock) {
+            shareAt = 0;
+            share();
+        }
+    };
+    private final Runnable shareTimer = shareAlarm::onAlarm;
 
     private long screenOnMs, screenOnSince = -1;
     private BroadcastReceiver screen;
@@ -175,6 +201,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
             // vanuit de achtergrond mag een locatieservice niet starten
             Log.w(Rec.TAG, "startForeground", e);
             if (active != null || on) Rec.showBroken(this);
+            else if (volg().length > 0) Rec.volgStuck(this);
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -182,7 +209,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
             Rec.abandon(this);
             active = null;
         }
-        if (active == null && !on && Rec.goal == null) {
+        if (active == null && !on && Rec.goal == null && volg().length == 0) {
             shutdown();
             return START_NOT_STICKY;
         }
@@ -197,8 +224,10 @@ public class RecorderService extends Service implements LocationListener, Sensor
             shutdown();
             return START_NOT_STICKY;
         }
-        if (active != null || on) Rec.watchdog(this, true);
-        if (restarted && active == null) {
+        if (active != null || on || volg().length > 0) Rec.watchdog(this, true);
+        if (restarted && active == null && !on) {
+            // alleen delen: de melding "Wordt gevolgd" staat er weer, en de kijker ziet hoe oud de plek is
+        } else if (restarted && active == null) {
             Rec.showBroken(this); // in de wachtstand is niet te zien of de locatie het nog doet
         } else if (restarted) {
             // soms draait de service wel maar levert Android vanuit de achtergrond geen locatie
@@ -308,7 +337,112 @@ public class RecorderService extends Service implements LocationListener, Sensor
 
     private void toPage(Location l, long now) {
         Rec.fix(l);
+        shared(l, now);
         if (way != null) way.fix(l.getLatitude(), l.getLongitude(), l.hasSpeed() ? l.getSpeed() : Double.NaN, l.hasAccuracy() ? l.getAccuracy() : 999, now);
+    }
+
+    private static final Volg[] NOBODY = {};
+
+    /** Leeg = er wordt niets gedeeld, of het delen is stuk: dan gaat alles hier gewoon door. */
+    private Volg[] volg() {
+        try {
+            return Rec.volg(this);
+        } catch (RuntimeException e) {
+            if (!shareBad) Log.w(Rec.TAG, "volgen", e);
+            shareBad = true;
+            return NOBODY;
+        }
+    }
+
+    private void shared(Location l, long now) {
+        try {
+            for (Volg v : volg()) v.fix(l.getTime(), l.getLatitude(), l.getLongitude(), l.hasAltitude() ? l.getAltitude() : Double.NaN, l.hasSpeed() ? l.getSpeed() : Double.NaN,
+                    l.hasAccuracy() ? l.getAccuracy() : 999, l.hasBearing() ? l.getBearing() : Double.NaN, now);
+        } catch (RuntimeException e) {
+            Log.w(Rec.TAG, "volgen", e);
+        }
+    }
+
+    /** Gestart, gestopt of klaar. Elke thread. */
+    void shareChanged() {
+        Handler to = h;
+        if (to == null) return;
+        to.post(() -> {
+            synchronized (lock) {
+                share();
+            }
+        });
+        note(true);
+    }
+
+    /** Onder 'lock'. Neemt de opname, Automatisch of de aanloop al metingen, dan zijn die genoeg. */
+    private void share() {
+        if (thread == null || hush) return;
+        try {
+            long now = SystemClock.elapsedRealtime(), utc = Rec.now(), every = 0, at = 0;
+            for (final Volg v : volg()) {
+                String over = v.over(utc);
+                if (!over.isEmpty()) {
+                    Rec.volgOver(this, v, over);
+                    continue;
+                }
+                v.paused(auto != null && auto.state == Auto.PAUZE);
+                long want = v.gps(now);
+                if (want > 0) every = every == 0 ? want : Math.min(every, want);
+                if (v.due(now)) send(v, now, utc);
+                long wake = v.wakeAt(now, utc);
+                at = at == 0 ? wake : Math.min(at, wake);
+            }
+            shareGps(gps != UIT || wayOn ? 0 : every);
+            if (at == 0 ? shareAt == 0 : shareAt != 0 && at >= shareAt && at < shareAt + 5000) return; // niet elke seconde een nieuwe wekker
+            shareAt = at;
+            h.removeCallbacks(shareTimer);
+            AlarmManager am = getSystemService(AlarmManager.class);
+            if (at == 0) am.cancel(shareAlarm);
+            else try {
+                am.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, "firn:volgen", shareAlarm, h);
+            } catch (RuntimeException e) {
+                h.postDelayed(shareTimer, at - now);
+            }
+        } catch (java.security.GeneralSecurityException | RuntimeException e) {
+            Log.w(Rec.TAG, "volgen", e);
+        }
+    }
+
+    private void send(Volg v, long now, long utc) throws java.security.GeneralSecurityException {
+        v.info(spot(v), day);
+        Volg.Ask a = v.ask(now, utc);
+        Rec.volgSend(this, v, a, (code, reply) -> {
+            int was = v.eyes;
+            v.done(a, code, reply, SystemClock.elapsedRealtime(), Rec.now());
+            Handler to = h;
+            if (to != null) to.post(() -> {
+                synchronized (lock) {
+                    share();
+                }
+            });
+            if (v.eyes != was) {
+                note(false);
+                Rec.changed();
+            }
+        });
+    }
+
+    private void shareGps(long want) {
+        if (want == shareGps) return;
+        LocationManager lm = getSystemService(LocationManager.class);
+        if (shareGps != 0) lm.removeUpdates(shareFix);
+        shareGps = want;
+        if (want != 0) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, want, 0f, shareFix, thread.getLooper());
+    }
+
+    /** De piste of lift waar je op zit. Tijdens een opname weet Day dat beter dan de dichtstbijzijnde lijn. */
+    private Names.Name spot(Volg v) {
+        if (day != null) return day.on;
+        double[] p = v.spot();
+        if (p == null) return null;
+        Terrain.Hit near = Rec.terrain(this).nearest(p[0], p[1]);
+        return near.dist < 25 ? Rec.names(this).get(near.line) : null;
     }
 
     private void wayOff() {
@@ -402,6 +536,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
             Rec.changed();
         }
         way();
+        share();
     }
 
     private void handle(Auto.Event e) {
@@ -790,6 +925,7 @@ public class RecorderService extends Service implements LocationListener, Sensor
         Collections.sort(pending, (a, b) -> Long.compare(a.getTime(), b.getTime()));
         List<Location> todo = new ArrayList<>(pending);
         pending.clear();
+        hush = true; // eerst de hele bundel, dan pas delen: de nieuwste plek telt
         for (Location l : todo) {
             boolean single = todo.size() == 1 && gate.mode() == BatchGate.GEWOON;
             long at = single ? now : gate.elapsed(l.getTime());
@@ -803,6 +939,8 @@ public class RecorderService extends Service implements LocationListener, Sensor
             step(() -> auto.fix(l.getTime(), l.getLatitude(), l.getLongitude(), l.hasAltitude() ? l.getAltitude() : Double.NaN,
                     l.hasSpeed() ? l.getSpeed() : Double.NaN, l.hasAccuracy() ? l.getAccuracy() : 999, now));
         }
+        hush = false;
+        share();
         if (gps != NEEM_OP || writer != w) return;
         try {
             // een bundel is al oud, en in de slaapstand lopen timers niet: meteen veilig op de opslag
@@ -908,6 +1046,8 @@ public class RecorderService extends Service implements LocationListener, Sensor
         String active = Rec.activeId(this);
         n.day = day;
         n.gpsOn = Rec.gpsOn(this);
+        n.auto = Rec.auto(this);
+        n.share = volg();
         n.startedAt = active == null ? 0 : Long.parseLong(active);
         n.rest = Rec.rest(this);
         n.pause = auto != null && auto.state == Auto.PAUZE;
@@ -1057,6 +1197,9 @@ public class RecorderService extends Service implements LocationListener, Sensor
                 way = null;
                 wayAt = 0;
                 getSystemService(AlarmManager.class).cancel(wayAlarm);
+                shareGps(0);
+                shareAt = 0;
+                getSystemService(AlarmManager.class).cancel(shareAlarm);
                 getSystemService(AlarmManager.class).cancel(silent);
                 getSystemService(AlarmManager.class).cancel(autoAlarm);
                 arm(false, false);

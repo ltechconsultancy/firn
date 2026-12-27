@@ -65,6 +65,27 @@ test('naar de lift en naar huis: halte in de buurt, looptijd, laatste bus', () =
   x = B.naarHuis(HZ, 'firstmtn', T('2026-12-28T16:10')); assert.equal(x.rit.dep, 980); assert.ok(!x.mis); assert.equal(B.naarHuis(HZ, 'firstmtn', T('2026-12-28T18:05')).mis, true);
   assert.ok(B.naarHuis([11.89039, 47.26487], 'firstmtn', T('2026-12-28T16:10')).voet <= 12, 'eind van de skiroute: lopen kan ook'); assert.equal(B.naarHuis([11.83, 47.165], 'firstmtn', n), null, 'op de berg');
 });
+test('mijn rit rekent met dezelfde tijden, en weet waar je rechtstreeks komt', () => {
+  const n = T('2026-12-28T08:00'), d = (a, z, q = n) => dep(B.straks(B.rit(a, z), q).next.slice(0, 3));
+  assert.equal(d('alpenherz', 'hochzillertal'), '08:55 09:33 09:54'); assert.equal(d('alpenherz', 'arena'), '08:08 08:38 09:08'); assert.equal(d('hochzillertal', 'alpenherz'), '13:50 14:20 14:50'); assert.equal(B.rit('alpenherz', 'arena').soort, 'heen'); assert.equal(B.rit('arena', 'alpenherz').soort, 'terug');
+  assert.equal(B.rit('mayrhofen', 'hochzillertal'), null, 'overstappen kan niet'); assert.equal(B.rit('alpenherz', 'bestaatniet'), null); assert.equal(B.plaats('constructor'), null); assert.equal(B.alsGebied('hzt'), 'hochzillertal');
+  const l = B.straks(B.rit('arena', 'alpenherz'), T('2026-12-28T20:00')); assert.equal(l.next.length, 0); assert.equal(B.hhmm(l.morgen.dep), '14:30');
+  // wat de kiezer aanbiedt is precies wat tussen() ooit vindt
+  const dagen = ['2026-12-28', '2027-01-02', '2027-01-03', '2027-03-20', '2027-04-08', '2027-04-14'].map(x => T(x + 'T12:00')), P = [...J.haltes.map(h => h.id), 'hochzillertal', 'arena'];
+  for (const a of ['alpenherz', 'aschau', 'arena', 'a6_hausleoabz', 'krapf']) for (const z of P) if (a !== z) assert.equal(B.rechtstreeks(a, z).length > 0, dagen.some(q => B.tussen(B.GEBIED[a] || a, B.GEBIED[z] || z, q).length), `${a} ${z}`);
+});
+test('mijn rit: kiezen, omdraaien, bewaren, terugrit in de middag, wissen, onbekende halte', async () => {
+  let { page: p, errors, seen, ctx } = await start({ now: T('2026-12-28T08:35'), hash: '#bus', ls: { halte: 'alpenherz' } }); const rit = () => p.evaluate(() => JSON.parse(localStorage.getItem('rit')));
+  await p.waitForSelector('.rit'); assert.match(await text(p, '.rit'), /VanLandhaus AlpenherzNaarSkigebied of halte/, 'mijn halte is alvast Van'); assert.equal(await rit(), null);
+  await p.click('[data-k=naar]'); await p.waitForSelector('#bg'); assert.match(await text(p, '#bg'), /^Hochzillertal.*Zillertal Arena/); await p.fill('#bq', 'mayrhofen'); assert.match(await text(p, '#bl'), /Geen halte gevonden waar je vanaf Landhaus Alpenherz rechtstreeks komt/); await p.fill('#bq', '');
+  await p.click('#bg [data-id=hochzillertal]'); await p.waitForSelector('.rit .bus-r'); assert.deepEqual(await rit(), { van: 'alpenherz', naar: 'hochzillertal' }); assert.match(await text(p, '.rit'), /08:55over 20 min.*09:33.*09:54.*Laatste 18:26.*Terug om 13:50, de laatste 18:00/);
+  await p.click('[data-act=ritom]'); assert.deepEqual(await rit(), { van: 'hochzillertal', naar: 'alpenherz' }); assert.match(await text(p, '.rit'), /VanHochzillertalNaarLandhaus Alpenherz ?13:50.*Laatste terug 18:00.*Heen om 08:55/);
+  await go(p, 'kaart'); await p.waitForSelector('.bus-k'); assert.match(await text(p, '.bus-k'), /08:55 naar Hochzillertal/, "ook omgedraaid: 's ochtends naar de lift"); await go(p, 'bus'); await p.waitForSelector('.rit'); await p.click('[data-act=ritom]');
+  await p.evaluate(ms => window.__shift(ms), 7 * 3600e3); await go(p, 'sneeuw'); await p.waitForSelector('[data-zone=bus]'); assert.match(await text(p, '[data-zone=bus]'), /Terug naar Landhaus Alpenherz15:50Van Hochzillertal.*Laatste terug 18:00/); await go(p, 'kaart'); await p.waitForSelector('.bus-k'); assert.match(await text(p, '.bus-k'), /15:50 terug van Hochzillertal.*Laatste 18:00/);
+  await go(p, 'bus'); await p.waitForSelector('.rit'); assert.match(await text(p, '.rit'), /VanLandhaus AlpenherzNaarHochzillertal/, 'op het scherm blijft je keuze staan'); await p.click('[data-act=ritwis]'); assert.equal(await rit(), null); assert.match(await text(p, '.rit'), /NaarSkigebied of halte/); assert.equal(await p.evaluate(() => localStorage.getItem('halte')), '"alpenherz"');
+  assert.ok(!seen.some(u => /alpenherz/i.test(u)), 'mijn rit gaat nergens heen'); assert.deepEqual(errors, []); await ctx.close();
+  ({ page: p, errors } = await start({ now: T('2026-12-28T08:35'), hash: '#bus', ls: { rit: { van: 'weg', naar: 'arena' } } })); await p.waitForSelector('.rit'); assert.match(await text(p, '.rit'), /VanKies je halteNaarZillertal Arena/); await go(p, 'kaart'); await p.waitForTimeout(300); assert.equal(await text(p, '.bus-k'), ''); assert.deepEqual(errors, []);
+});
 test('een dag in bus en trein is geen afdaling en geen lift', async () => {
   const E = await env(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'firn-bus-')); execFileSync('node', [path.join(ROOT, 'tests/lib/week.mjs'), dir, 'bus'], { stdio: 'ignore' });
   const W = JSON.parse(fs.readFileSync(path.join(dir, 'waarheid.json'))), L = fs.readFileSync(path.join(dir, 'week.csv'), 'utf8').split('\n').filter(Boolean).map(l => l.split(',')), ix = buildIndex(E.runs, E.lifts), R = W.reizen.filter(r => r[1] < T('2026-12-28T06:00')); fs.rmSync(dir, { recursive: true });

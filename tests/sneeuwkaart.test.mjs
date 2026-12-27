@@ -216,10 +216,10 @@ test('sneeuw: inklappen, weer per uur, 14 dagen en liftpagina', async () => {
   assert.equal((await card()).k, 7); assert.deepEqual(await small(p), []);
   await p.click('[data-k=hintertux]'); let c = await card(); assert.equal(c.t.trim(), 'Hintertux', 'dicht = alleen de naam'); assert.ok(c.h < 72);
   await p.click('[data-k=hintertux]'); for (const k of ['lift', 'sneeuw', 'lawine', 'weer']) await p.click(`[data-k="hintertux/${k}"]`);
-  c = await card(); assert.match(c.t.replace(/\n\s*/g, ''), /Liften en pisten9 van 22Sneeuw180 cmLawinegevaar4 boven 1.800 mWeer−4°Weer per uur\+\d+ cm in 24 uKomende 14 dagen.*7 dMeetstation95 cm/);
+  c = await card(); assert.match(c.t.replace(/\n\s*/g, ''), /Liften en pisten9 van 22Sneeuw180 cmLawinegevaar4 boven 1.800 mWeerberg −9°, dal 2°Weer per uurberg: \+\d+ cm, 24 uKomende 14 dagen.*7 dMeetstation95 cm/);
   await p.reload(); await ready(p); await p.waitForSelector('[data-k="hintertux/vooruit"]'); assert.equal(await p.locator('.area .in').count(), 0, 'stand onthouden');
   await p.click('[data-k="hintertux/uur"]'); const u = await p.evaluate(() => [...document.querySelectorAll('.hrs tr')].map(r => [...r.children].map(x => x.textContent))); assert.equal(u[0][1], 'nu'); assert.equal(u[0][2], '13'); assert.ok(u[0].includes('za'), 'dagwissel'); assert.equal(u[0].length, 73); assert.deepEqual(u.map(r => r[0]), ['Uur', 'Weer', 'Temp.°C', 'Sneeuwcm', 'Regenmm', 'Windkm/u', 'Stotenkm/u', 'Zichtkm', 'Vorstm']);
-  assert.deepEqual(u[3].slice(1, 3), ['2,2', '1,0']);
+  assert.deepEqual(u[3].slice(1, 3), ['1,5', '0,7']);
   await p.click('[data-k="hintertux/uur"]'); await p.click('[data-k="hintertux/vooruit"]'); const v = await text(p, '.area'); for (const w of ['Betrouwbaar', 'Redelijk', 'Alleen een trend', 'Beste dag: za 26 dec', 'cm, 14 dagen']) assert.ok(v.includes(w), w);
   assert.equal(await p.locator('.fc .far').count(), 7); assert.ok(await p.evaluate(() => document.querySelector('.fc').getBoundingClientRect().right <= document.querySelector('.area').getBoundingClientRect().right - 10), 'past op 394 px'); assert.deepEqual(await small(p), []);
   await p.click('[data-k="hintertux/lift"]'); const a = await p.evaluate(() => [...document.querySelectorAll('.links a')].map(x => [x.href, x.target, x.rel])); assert.match(a[0][0], /^https:\/\/www\.hintertuxergletscher\.at\//); assert.equal(a[0][1], '_blank'); assert.match(a[0][2], /noreferrer/);
